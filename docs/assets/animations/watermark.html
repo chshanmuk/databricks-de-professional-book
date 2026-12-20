@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Watermarks, state and output modes</title></head><body>
+<div class="anim"><h1>Watermarks, state and output modes</h1><div class="sub">How a 10-minute watermark decides when a window is final, what is dropped, and what each output mode writes</div><div class="stage">
+<svg viewBox="0 0 820 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text x="20" y="28" class="big" id="blbl">Event-time windows, 10-minute tumbling · withWatermark("ts", "10 minutes")</text>
+<g id="wA" class="el"><rect x="235.0" y="50" width="171.0" height="220" rx="6" class="box"/><text x="243.0" y="68" class="small" font-weight="700">A 12:00–12:10</text></g>
+<g id="wB" class="el"><rect x="410.0" y="50" width="171.0" height="220" rx="6" class="box"/><text x="418.0" y="68" class="small" font-weight="700">B 12:10–12:20</text></g>
+<g id="wC" class="el"><rect x="585.0" y="50" width="171.0" height="220" rx="6" class="box"/><text x="593.0" y="68" class="small" font-weight="700">C 12:20–12:30</text></g>
+<line x1="60" y1="280" x2="770" y2="280" class="ln"/>
+<line x1="60.0" y1="276" x2="60.0" y2="284" class="ln"/><text x="44.0" y="300" class="small mut">11:50</text>
+<line x1="235.0" y1="276" x2="235.0" y2="284" class="ln"/><text x="219.0" y="300" class="small mut">12:00</text>
+<line x1="410.0" y1="276" x2="410.0" y2="284" class="ln"/><text x="394.0" y="300" class="small mut">12:10</text>
+<line x1="585.0" y1="276" x2="585.0" y2="284" class="ln"/><text x="569.0" y="300" class="small mut">12:20</text>
+<line x1="760.0" y1="276" x2="760.0" y2="284" class="ln"/><text x="744.0" y="300" class="small mut">12:30</text>
+<text x="660" y="318" class="small mut">event time →</text>
+<g id="ev1" class="el hide"><circle cx="270.0" cy="128" r="9" class="blue"/><text x="283.0" y="132" class="mono small">12:02</text></g>
+<g id="ev2" class="el hide"><circle cx="357.5" cy="128" r="9" class="blue"/><text x="370.5" y="132" class="mono small">12:07</text></g>
+<g id="ev3" class="el hide"><circle cx="480.0" cy="166" r="9" class="blue"/><text x="493.0" y="170" class="mono small">12:14</text></g>
+<g id="ev4" class="el hide"><circle cx="375.0" cy="166" r="9" class="amber"/><text x="388.0" y="170" class="mono small">12:08</text></g>
+<g id="ev5" class="el hide"><circle cx="620.0" cy="204" r="9" class="blue"/><text x="633.0" y="208" class="mono small">12:22</text></g>
+<g id="ev6" class="el hide"><circle cx="322.5" cy="242" r="9" class="red"/><text x="335.5" y="246" class="mono small">12:05</text></g>
+<text x="8" y="132" class="small mut">b1</text>
+<text x="8" y="170" class="small mut">b2</text>
+<text x="8" y="208" class="small mut">b3</text>
+<text x="8" y="246" class="small mut">b4</text>
+<text id="cA" x="243" y="250" class="el mono small">count 0</text>
+<text id="cB" x="418" y="250" class="el mono small">count 0</text>
+<text id="cC" x="593" y="250" class="el mono small">count 0</text>
+<g id="wm" class="el hide"><line x1="182.5" y1="44" x2="182.5" y2="286" stroke="#c62828" stroke-width="3" stroke-dasharray="6 4"/><text id="wmt" x="146.5" y="42" class="el small" style="fill:#c62828">watermark 11:57</text></g>
+<rect x="20" y="330" width="790" height="96" rx="8" class="box"/>
+<text x="32" y="352" class="small" font-weight="700">Sink output (append mode)</text>
+<text id="out" x="32" y="376" class="el mono small">nothing yet: no window is final</text>
+<text id="maxt" x="32" y="400" class="el small mut">max event time seen: none</text>
+<text id="drop" x="420" y="400" class="el hide small" style="fill:#c62828">12:05 is older than the watermark (12:12): dropped, window A state is gone</text>
+</svg></div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({steps:[
+ {cap:"<b>Batch 1</b> brings events at 12:02 and 12:07. Both go into window A's <b>state</b>. The watermark is computed at the end of the batch: <code>max event time − 10 min</code> = 12:07 − 10 = <b>11:57</b>. It applies from the <i>next</i> batch.", on:["ev1","ev2","wm"], text:{cA:"count 2", maxt:"max event time seen: 12:07"}, hl:["ev1","ev2"]},
+ {cap:"<b>Batch 2</b>: 12:14 (window B) and a late 12:08. 12:08 is late but newer than the watermark, so it's <b>accepted</b> and A becomes 3. The watermark moves to 12:14 − 10 = <b>12:04</b>. A ends at 12:10, which is after 12:04, so A isn't final yet.", on:["ev3","ev4"], move:{wm:[122.5,0]}, text:{cA:"count 3", cB:"count 1", wmt:"watermark 12:04", maxt:"max event time seen: 12:14"}, hl:["ev4"]},
+ {cap:"<b>Batch 3</b>: 12:22 (window C). The watermark moves to <b>12:12</b>, which is past A's end (12:10). In <b>append</b> mode, A is now <b>final</b>: it's written to the sink once, and its state is <b>dropped</b> from the state store.", on:["ev5"], move:{wm:[262.5,0]}, dim:["wA"], text:{cC:"count 1", wmt:"watermark 12:12", maxt:"max event time seen: 12:22", out:"A 12:00–12:10 → 3   (emitted once, final)"}, hl:["wm"]},
+ {cap:"<b>Batch 4</b>: a very late event at 12:05. It's older than the watermark, and A's state is already gone, so the event is <b>dropped</b>. That's the trade-off: a longer delay keeps more state but loses less late data.", on:["ev6","drop"], hl:["ev6","drop"]},
+ {cap:"<b>Other output modes.</b> <b>Update</b> writes A again each time its count changes (2, then 3) and doesn't wait for the watermark. You'd normally pair it with MERGE in <code>foreachBatch</code>. <b>Complete</b> rewrites every window every batch and never drops state. Without a watermark, append mode with an aggregation isn't allowed at all.", text:{out:"update: A→2 (b1), A→3,B→1 (b2), C→1 (b3) · complete: all windows each batch"}, hl:["wB","wC"]}
+]});
+</script></body></html>

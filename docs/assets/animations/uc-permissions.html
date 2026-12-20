@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>How Unity Catalog permissions inherit</title></head><body>
+<div class="anim"><h1>How Unity Catalog permissions inherit</h1><div class="sub">USE CATALOG, USE SCHEMA, SELECT, inheritance to future tables, and why REVOKE can do nothing</div><div class="stage">
+<svg viewBox="0 0 820 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text id="ttl" x="20" y="28" class="el big">Group analysts · what can they read?</text>
+<g id="cat" class="el"><rect x="320" y="50" width="180" height="50" rx="8" class="box"/><text x="330" y="71" class="small" font-weight="700">catalog sales</text><text id="cats" x="330" y="90" class="el small mut">no grants</text></g>
+<path d="M410,100 L230,150" class="ln"/><path d="M410,100 L590,150" class="ln"/>
+<g id="sg" class="el"><rect x="140" y="150" width="180" height="50" rx="8" class="box"/><text x="150" y="171" class="small" font-weight="700">schema gold</text><text id="sgs" x="150" y="190" class="el small mut">no grants</text></g>
+<g id="ss" class="el"><rect x="500" y="150" width="180" height="50" rx="8" class="box"/><text x="510" y="171" class="small" font-weight="700">schema silver</text><text id="sss" x="510" y="190" class="el small mut">no grants</text></g>
+<path d="M230,200 L110,260" class="ln"/><path d="M230,200 L240,260" class="ln"/><path id="lnew" class="el hide ln" d="M230,200 L370,260"/><path d="M590,200 L590,260" class="ln"/>
+<g id="t1" class="el"><rect x="40" y="260" width="140" height="50" rx="8" class="box"/><text x="50" y="281" class="small" font-weight="700">orders</text><text id="t1s" x="50" y="300" class="el small mut">✗ no access</text></g>
+<g id="t2" class="el"><rect x="190" y="260" width="140" height="50" rx="8" class="box"/><text x="200" y="281" class="small" font-weight="700">customers</text><text id="t2s" x="200" y="300" class="el small mut">✗ no access</text></g>
+<g id="t3" class="el hide"><rect x="340" y="260" width="140" height="50" rx="8" class="box"/><text x="350" y="281" class="small" font-weight="700">returns (new)</text><text id="t3s" x="350" y="300" class="el small mut"></text></g>
+<g id="t4" class="el"><rect x="520" y="260" width="140" height="50" rx="8" class="box"/><text x="530" y="281" class="small" font-weight="700">raw_orders</text><text id="t4s" x="530" y="300" class="el small mut">✗ no access</text></g>
+<text id="g1" x="20" y="360" class="el mono small">GRANTS: —</text>
+<text id="g2" x="20" y="384" class="el mono small"> </text>
+<text id="g3" x="20" y="408" class="el mono small"> </text>
+</svg></div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+var OK='rgba(46,160,67,.28)', BAD='rgba(220,60,60,.22)', PART='rgba(230,160,30,.28)';
+Anim.run({steps:[
+ {cap:"Unity Catalog objects form a tree: <b>catalog → schema → table</b>. Nothing is granted yet, so the group <code>analysts</code> can't even see inside the catalog. Unity Catalog has no <b>deny</b>: access exists only where a privilege is granted on the object or one of its parents.", hl:["cat"]},
+ {cap:"Grant <code>SELECT ON TABLE sales.gold.orders</code>. Still <b>no access</b>: to read a table you also need <code>USE CATALOG</code> on the catalog and <code>USE SCHEMA</code> on the schema. These two privileges are the 'doors'; <code>SELECT</code> is the key to the room.", text:{g1:"GRANT SELECT ON TABLE sales.gold.orders TO analysts", t1s:"SELECT, but blocked by the doors"}, fill:{t1:PART}, hl:["t1"]},
+ {cap:"Add <code>USE CATALOG</code> on <code>sales</code> and <code>USE SCHEMA</code> on <code>gold</code>. Now <b>orders</b> is readable. <b>customers</b> still isn't: <code>USE SCHEMA</code> doesn't grant read access to anything.", text:{g2:"GRANT USE CATALOG ON CATALOG sales; GRANT USE SCHEMA ON SCHEMA sales.gold", t1s:"✓ readable", cats:"USE CATALOG", sgs:"USE SCHEMA", t2s:"✗ no SELECT"}, fill:{t1:OK, cat:PART, sg:PART}, hl:["cat","sg","t1"]},
+ {cap:"Grant <code>SELECT ON SCHEMA sales.gold</code> instead. Privileges granted on a parent are <b>inherited</b> by every child: all tables in gold are readable now…", text:{g3:"GRANT SELECT ON SCHEMA sales.gold TO analysts", sgs:"USE SCHEMA + SELECT ↓", t2s:"✓ inherited from gold"}, fill:{t2:OK}, hl:["sg","t2"]},
+ {cap:"…<b>including tables created later</b>. A new table <b>returns</b> appears in gold and analysts can read it immediately, with no new grant. That's why schema-level grants suit 'this group reads this whole layer'.", on:["t3","lnew"], text:{t3s:"✓ inherited (new)"}, fill:{t3:OK}, hl:["t3"]},
+ {cap:"Try <code>REVOKE SELECT ON TABLE sales.gold.customers</code>. <b>Nothing changes</b>: there was no direct grant on that table to revoke, and the inherited schema grant still applies. To hide one table, grant per table instead of on the schema, or move it to another schema. Owners and users with <code>MANAGE</code> can grant on an object; metastore and catalog owners can manage everything below them.", text:{g3:"REVOKE SELECT ON TABLE sales.gold.customers  → no effect (inherited)", t2s:"✓ still inherited"}, hl:["t2"]},
+ {cap:"<b>silver</b> is untouched: analysts have <code>USE CATALOG</code> but nothing on silver, so <b>raw_orders</b> stays closed. Granting <code>SELECT ON CATALOG sales</code> would open <b>every schema</b> at once, so use it only when that's really intended. <code>BROWSE</code> on the catalog would let them <i>see</i> names and request access without reading data.", fill:{t4:BAD, ss:BAD}, hl:["ss","t4"]}
+]});
+</script></body></html>

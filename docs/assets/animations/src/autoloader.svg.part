@@ -1,0 +1,34 @@
+<svg viewBox="0 0 820 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<rect x="10" y="30" width="200" height="380" rx="10" class="box"/><text x="22" y="54" class="big">Landing volume</text>
+<text x="22" y="72" class="mut small">/Volumes/…/landing/orders/</text>
+<g id="f1" class="el hide"><rect x="25" y="90" width="170" height="40" rx="6" class="blue"/><text x="35" y="115" class="wtxt mono">f1.json  {id, amount}</text></g>
+<g id="f2" class="el hide"><rect x="25" y="140" width="170" height="40" rx="6" class="blue"/><text x="35" y="165" class="wtxt mono">f2.json  {id, amount}</text></g>
+<g id="f3" class="el hide"><rect x="25" y="190" width="170" height="40" rx="6" class="purple"/><text x="35" y="215" class="wtxt mono small">f3.json  {id,amount,coupon}</text></g>
+<g id="f4" class="el hide"><rect x="25" y="240" width="170" height="40" rx="6" class="red"/><text x="35" y="265" class="wtxt mono small">f4.json  amount:"abc"</text></g>
+<g id="queue" class="el hide"><rect x="25" y="320" width="170" height="70" rx="6" class="box" style="fill:rgba(19,141,144,.2)"/><text x="35" y="345" class="small">File notification / file events</text><text x="35" y="365" class="small mut">storage events → queue</text><text x="35" y="382" class="small mut">no directory listing needed</text></g>
+<rect x="250" y="30" width="270" height="380" rx="10" class="box"/><text x="262" y="54" class="big">Auto Loader (cloudFiles)</text>
+<text x="262" y="74" id="mode" class="el small mut">discovery: directory listing</text>
+<rect x="262" y="90" width="246" height="130" rx="8" class="box" style="fill:rgba(232,163,23,.15)"/>
+<text x="272" y="110" class="small" font-weight="700">checkpoint · RocksDB file index</text>
+<text x="272" y="134" id="r1" class="el hide mono small">✔ f1.json</text>
+<text x="272" y="154" id="r2" class="el hide mono small">✔ f2.json</text>
+<text x="272" y="174" id="r3" class="el hide mono small">✔ f3.json</text>
+<text x="272" y="194" id="r4" class="el hide mono small">✔ f4.json</text>
+<rect x="262" y="232" width="246" height="80" rx="8" class="box" style="fill:rgba(123,79,201,.15)"/>
+<text x="272" y="252" class="small" font-weight="700">schemaLocation/_schemas/</text>
+<text x="272" y="274" id="s0" class="el hide mono small">0: id BIGINT, amount DOUBLE</text>
+<text x="272" y="296" id="s1" class="el hide mono small">1: + coupon STRING</text>
+<g id="skip" class="el hide"><rect x="262" y="322" width="246" height="34" rx="6" class="box" style="fill:rgba(46,139,87,.2)"/><text x="272" y="344" class="small">restart: f1, f2 already in index → skipped</text></g>
+<g id="fail" class="el hide"><rect x="262" y="322" width="246" height="34" rx="6" class="red"/><text x="272" y="344" class="wtxt small">UnknownFieldException → stream stops</text></g>
+<g id="ok" class="el hide"><rect x="262" y="364" width="246" height="34" rx="6" class="green"/><text x="272" y="386" class="wtxt small">restarted with schema v1 ✔</text></g>
+<rect x="560" y="30" width="250" height="380" rx="10" class="box"/><text x="572" y="54" class="big">orders_bronze</text>
+<text x="572" y="76" class="mono small mut">id | amount | coupon | _rescued_data</text>
+<text x="572" y="104" id="b1" class="el hide mono small">1  | 20.0   |        |</text>
+<text x="572" y="126" id="b2" class="el hide mono small">2  | 35.5   |        |</text>
+<text x="572" y="148" id="b3" class="el hide mono small">3  | 12.0   | XMAS10 |</text>
+<text x="572" y="170" id="b4" class="el hide mono small">4  | null   |        | {"amount":"abc"}</text>
+<g id="note" class="el hide"><rect x="572" y="200" width="226" height="80" rx="8" class="box"/><text x="582" y="222" class="small">Bad values are kept, not lost:</text><text x="582" y="242" class="small">route rows where _rescued_data</text><text x="582" y="262" class="small">IS NOT NULL to quarantine.</text></g>
+<path id="a1" class="el hide arrow" d="M200,130 C230,130 230,150 258,150"/>
+<path id="a2" class="el hide arrow" d="M510,150 C535,150 535,110 556,110"/>
+</svg>

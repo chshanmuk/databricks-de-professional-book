@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>The Delta transaction log, commit by commit</title></head><body>
+<div class="anim"><h1>The Delta transaction log, commit by commit</h1><div class="sub">Commits, copy-on-write, optimistic concurrency, checkpoints, time travel, deletion vectors and VACUUM</div><div class="stage">
+<svg viewBox="0 0 820 430" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text x="20" y="24" class="big">_delta_log/  (the transaction log)</text>
+<text x="440" y="24" class="big">table directory  (Parquet data files)</text>
+<line x1="410" y1="10" x2="410" y2="420" class="ln"/>
+<g id="c0" class="el hide"><rect x="20" y="40" width="370" height="34" rx="6" class="box"/><text x="32" y="62" class="mono">00000.json  protocol + metaData (schema)</text></g>
+<g id="c1" class="el hide"><rect x="20" y="82" width="370" height="34" rx="6" class="box"/><text x="32" y="104" class="mono">00001.json  add A, add B</text></g>
+<g id="c2" class="el hide"><rect x="20" y="124" width="370" height="34" rx="6" class="box"/><text x="32" y="146" class="mono">00002.json  add C</text></g>
+<g id="c3" class="el hide"><rect x="20" y="166" width="370" height="34" rx="6" class="box"/><text x="32" y="188" class="mono">00003.json  remove B, add B′   (UPDATE)</text></g>
+<g id="w1" class="el hide"><rect x="20" y="208" width="178" height="34" rx="6" class="box" style="fill:rgba(51,102,204,.2)"/><text x="28" y="230" class="mono small">writer 1 → 00004.json ✔</text></g>
+<g id="w2" class="el hide"><rect x="212" y="208" width="178" height="34" rx="6" class="box" style="fill:rgba(198,40,40,.2)"/><text x="220" y="230" class="mono small">writer 2 → 00004.json ✘</text></g>
+<g id="c5" class="el hide"><rect x="20" y="250" width="370" height="34" rx="6" class="box"/><text x="32" y="272" class="mono">00005.json  writer 2 retried → add D</text></g>
+<g id="ck" class="el hide"><rect x="20" y="292" width="370" height="34" rx="6" class="box" style="fill:rgba(232,163,23,.22)"/><text x="32" y="314" class="mono">00010.checkpoint.parquet + _last_checkpoint</text></g>
+<g id="c6" class="el hide"><rect x="20" y="334" width="370" height="34" rx="6" class="box"/><text x="32" y="356" class="mono">00006.json  DELETE → add DV for C (C kept)</text></g>
+<g id="fA" class="el hide"><rect x="440" y="50" width="100" height="62" rx="8" class="blue"/><text x="452" y="86" class="wtxt">part-A</text></g>
+<g id="fB" class="el hide"><rect x="560" y="50" width="100" height="62" rx="8" class="blue"/><text x="572" y="86" class="wtxt">part-B</text></g>
+<g id="fC" class="el hide"><rect x="680" y="50" width="100" height="62" rx="8" class="blue"/><text x="692" y="86" class="wtxt">part-C</text></g>
+<g id="fB2" class="el hide"><rect x="560" y="135" width="100" height="62" rx="8" class="green"/><text x="572" y="171" class="wtxt">part-B′</text></g>
+<g id="fD" class="el hide"><rect x="440" y="135" width="100" height="62" rx="8" class="blue"/><text x="452" y="171" class="wtxt">part-D</text></g>
+<g id="dv" class="el hide"><rect x="680" y="135" width="100" height="62" rx="8" class="amber"/><text x="690" y="163" class="wtxt small">deletion</text><text x="690" y="180" class="wtxt small">vector (C)</text></g>
+<g id="tomb" class="el hide"><line x1="560" y1="50" x2="660" y2="112" stroke="#c62828" stroke-width="3"/><line x1="660" y1="50" x2="560" y2="112" stroke="#c62828" stroke-width="3"/></g>
+<g id="snap" class="el hide"><rect x="440" y="230" width="350" height="76" rx="8" class="box"/><text x="452" y="256" id="snapT" class="el">Current snapshot (v1): A, B</text><text x="452" y="282" class="mut small">readers replay JSON commits from the last checkpoint</text></g>
+<g id="tt" class="el hide"><rect x="440" y="320" width="350" height="56" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text x="452" y="344" class="mono small">SELECT * FROM t VERSION AS OF 2</text><text x="452" y="364" class="small" id="ttT">→ replays 00000–00002 → A, B, C</text></g>
+<g id="vac" class="el hide"><rect x="440" y="390" width="350" height="32" rx="8" class="red"/><text x="452" y="411" class="wtxt small">VACUUM (7-day default) deleted part-B → v2 now unreadable</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({steps:[
+ {cap:"<b>CREATE TABLE.</b> A Delta table is Parquet files <i>plus</i> an ordered log. Commit 0 records the protocol versions and the schema (metaData). No data files exist yet.", on:["c0"], hl:["c0"]},
+ {cap:"<b>First INSERT.</b> Spark writes part-A and part-B, then atomically writes <code>00001.json</code> with two <code>add</code> actions. Until that JSON exists, readers can't see the files. That atomic file-create is what makes the write ACID.", on:["c1","fA","fB","snap"], hl:["c1"]},
+ {cap:"<b>Second INSERT</b> adds part-C in commit 2. The snapshot is now the set of files that are added and not removed: A, B, C.", on:["c2","fC"], hl:["c2","fC"], text:{snapT:"Current snapshot (v2): A, B, C"}},
+ {cap:"<b>UPDATE with copy-on-write.</b> Parquet is immutable, so the rows in B are rewritten into a new file B′. Commit 3 says <code>remove B, add B′</code>. B stays on disk as a <i>tombstone</i>. That's why time travel works.", on:["c3","fB2","tomb"], hl:["c3","fB2"], text:{snapT:"Current snapshot (v3): A, B′, C"}},
+ {cap:"<b>Optimistic concurrency.</b> Two writers both try to create <code>00004.json</code>. The storage layer's put-if-absent lets exactly one win. The loser re-reads what changed and, if the commits don't conflict logically, retries as the next version.", on:["w1","w2"], hl:["w1","w2"]},
+ {cap:"Writer 2 found no conflict (it only appended), so it commits as <code>00005.json</code>. If it had read or rewritten the same files writer 1 changed, it would fail with a <b>ConcurrentModificationException</b> instead.", on:["c5","fD"], hl:["c5"], text:{snapT:"Current snapshot (v5): A, B′, C, D"}},
+ {cap:"<b>Checkpoints.</b> Replaying thousands of JSON files would be slow, so Delta periodically writes a Parquet checkpoint holding the full table state. <code>_last_checkpoint</code> tells readers where to start, so they replay only the JSON written after it.", on:["ck"], hl:["ck"]},
+ {cap:"<b>Time travel.</b> <code>VERSION AS OF 2</code> replays commits 0–2 and reads A, B, C. That works only because part-B is still physically present.", on:["tt"], hl:["tt"]},
+ {cap:"<b>Deletion vectors (merge-on-read).</b> With DVs enabled, a DELETE doesn't rewrite part-C. It writes a small bitmap marking the deleted rows, and readers filter them out. Writes get much cheaper, and OPTIMIZE or <code>REORG … APPLY (PURGE)</code> rewrites the files later.", on:["c6","dv"], hl:["c6","dv"], text:{snapT:"Current snapshot (v6): A, B′, C − DV, D"}},
+ {cap:"<b>VACUUM</b> physically deletes files that are no longer referenced and are older than the retention period (7 days by default). part-B is gone, so time travel to v2 now fails. This is also how you make deleted data truly disappear for GDPR.", on:["vac"], off:["fB","tomb"], hl:["vac"], text:{ttT:"→ ERROR: file part-B not found (vacuumed)"}}
+]});
+</script></body></html>

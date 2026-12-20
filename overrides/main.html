@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% if page and page.meta and page.meta.chapter %}
+  <div class="book-byline">
+    <span class="book-byline__chapter">{{ page.meta.chapter }}</span>
+    <span class="book-byline__author">by Chadaram Shanmuk</span>
+  </div>
+  {% endif %}
+  {{ super() }}
+  <div class="book-signature">
+    <em>Databricks Data Engineer Professional — The Complete Study Book</em> · written by <strong>Chadaram Shanmuk</strong>
+  </div>
+{% endblock %}

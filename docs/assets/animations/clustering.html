@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Partitioning vs Z-order vs liquid clustering</title></head><body>
+<div class="anim"><h1>Partitioning vs Z-order vs liquid clustering</h1><div class="sub">How file layout drives data skipping, and what it costs to keep a table organised</div><div class="stage">
+<svg viewBox="0 0 820 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text id="ttl" x="20" y="30" class="el big">Table orders · 6 data files · min/max of customer_id kept per file in the Delta log</text>
+<g id="f0" class="el"><rect x="30" y="60" width="112" height="120" rx="8" class="box"/><text x="40" y="82" class="small" font-weight="700">file 1</text><text id="r0" x="40" y="108" class="el mono small">cust 1–1000</text><text id="d0" x="40" y="130" class="el small mut">mixed dates</text></g>
+<g id="f1" class="el"><rect x="158" y="60" width="112" height="120" rx="8" class="box"/><text x="168" y="82" class="small" font-weight="700">file 2</text><text id="r1" x="168" y="108" class="el mono small">cust 1–1000</text><text id="d1" x="168" y="130" class="el small mut">mixed dates</text></g>
+<g id="f2" class="el"><rect x="286" y="60" width="112" height="120" rx="8" class="box"/><text x="296" y="82" class="small" font-weight="700">file 3</text><text id="r2" x="296" y="108" class="el mono small">cust 1–1000</text><text id="d2" x="296" y="130" class="el small mut">mixed dates</text></g>
+<g id="f3" class="el"><rect x="414" y="60" width="112" height="120" rx="8" class="box"/><text x="424" y="82" class="small" font-weight="700">file 4</text><text id="r3" x="424" y="108" class="el mono small">cust 1–1000</text><text id="d3" x="424" y="130" class="el small mut">mixed dates</text></g>
+<g id="f4" class="el"><rect x="542" y="60" width="112" height="120" rx="8" class="box"/><text x="552" y="82" class="small" font-weight="700">file 5</text><text id="r4" x="552" y="108" class="el mono small">cust 1–1000</text><text id="d4" x="552" y="130" class="el small mut">mixed dates</text></g>
+<g id="f5" class="el"><rect x="670" y="60" width="112" height="120" rx="8" class="box"/><text x="680" y="82" class="small" font-weight="700">file 6</text><text id="r5" x="680" y="108" class="el mono small">cust 1–1000</text><text id="d5" x="680" y="130" class="el small mut">mixed dates</text></g>
+<g id="f6" class="el hide"><rect x="30" y="200" width="112" height="80" rx="8" class="box" style="fill:rgba(232,163,23,.18)"/><text x="40" y="222" class="small" font-weight="700">new file 1</text><text id="nr6" x="40" y="246" class="el mono small">cust 1–1000</text><text id="n6" x="40" y="266" class="el small mut">not clustered yet</text></g>
+<g id="f7" class="el hide"><rect x="158" y="200" width="112" height="80" rx="8" class="box" style="fill:rgba(232,163,23,.18)"/><text x="168" y="222" class="small" font-weight="700">new file 2</text><text id="nr7" x="168" y="246" class="el mono small">cust 1–1000</text><text id="n7" x="168" y="266" class="el small mut">not clustered yet</text></g>
+<rect x="290" y="200" width="510" height="80" rx="8" class="box"/>
+<text x="302" y="222" class="small" font-weight="700">Query: SELECT … WHERE customer_id = 42</text>
+<text id="q" x="302" y="246" class="el mono small">files whose range contains 42: 6 of 6 → read all</text>
+<text id="q2" x="302" y="268" class="el small mut">data skipping can only skip files whose min/max excludes 42</text>
+<rect x="20" y="300" width="780" height="120" rx="8" class="box"/>
+<text x="32" y="322" class="small" font-weight="700">Cost of keeping it organised</text>
+<text id="c1" x="32" y="346" class="el small">Nothing organised yet.</text>
+<text id="c2" x="32" y="368" class="el small mut"> </text>
+<text id="c3" x="32" y="390" class="el small mut"> </text>
+</svg></div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+var G='rgba(46,139,87,.25)', A='rgba(232,163,23,.25)', R='rgba(198,40,40,.2)';
+Anim.run({steps:[
+ {cap:"<b>Unorganised table.</b> Each file holds random customers, so each file's min/max range covers almost everything. A filter on <code>customer_id = 42</code> can skip <b>nothing</b>: every file must be read.", hl:["f0","f1","f2","f3","f4","f5"]},
+ {cap:"<b>Partitioning by order_date</b> (hive-style folders) helps only queries that filter on <b>date</b>. Customer queries still read every partition. High-cardinality or skewed partition columns create thousands of tiny files, and the layout can't be changed without rewriting the table.", text:{d0:"date=12-01",d1:"date=12-01",d2:"date=12-02",d3:"date=12-02",d4:"date=12-03",d5:"date=12-03 (tiny)",c1:"Partitioning: fixed forever, good only for low-cardinality columns in most filters, tables well over 1 TB.",q:"filter on customer: still 6 of 6 files"}, hl:["f5"]},
+ {cap:"<b>OPTIMIZE … ZORDER BY (customer_id)</b> rewrites the files so each covers a narrow customer range. Now the query reads <b>1 file</b>. But Z-order isn't incremental: each OPTIMIZE ZORDER rewrites a lot of data, and it doesn't combine with liquid clustering.", text:{r0:"cust 1–160",r1:"cust 161–330",r2:"cust 331–500",r3:"cust 501–670",r4:"cust 671–840",r5:"cust 841–1000",q:"files whose range contains 42: 1 of 6 → 5 skipped",c2:"Z-order: good skipping, but full rewrites and must be re-run as data arrives."}, fill:{f0:G}, hl:["f0"]},
+ {cap:"<b>New data arrives.</b> The new files are unclustered again (wide ranges), so the query reads 3 files now. With Z-order you'd re-run OPTIMIZE ZORDER, rewriting old, already-sorted data too.", on:["f6","f7"], text:{q:"files containing 42: 3 of 8"}, hl:["f6","f7"]},
+ {cap:"<b>Liquid clustering</b> (<code>CLUSTER BY (customer_id)</code>): OPTIMIZE is <b>incremental</b>. It clusters only the new, unclustered files into the existing layout and leaves well-clustered files alone. Predictive Optimization can run it for you on managed tables.", text:{ttl:"Same table with liquid clustering: CLUSTER BY (customer_id)", n6:"clustered ✔", n7:"clustered ✔", nr6:"merged into ranges", nr7:"merged into ranges", q:"files containing 42: 1 of 8", c3:"Liquid: incremental OPTIMIZE, keys changeable without rewrite, row-level concurrency with deletion vectors."}, fill:{f6:G,f7:G}, hl:["f6","f7"]},
+ {cap:"<b>Access pattern changes.</b> <code>ALTER TABLE orders CLUSTER BY (order_date)</code> is a metadata change with <b>no immediate rewrite</b>. New writes and later OPTIMIZE runs use the new key. <code>OPTIMIZE FULL</code> reclusters all existing data when you want it now. <code>CLUSTER BY AUTO</code> lets Databricks pick and change keys from your query history.", text:{ttl:"ALTER TABLE orders CLUSTER BY (order_date): metadata only", q:"date filters benefit after the next OPTIMIZE (or OPTIMIZE FULL)"}, fill:{f0:A,f1:A,f2:A,f3:A,f4:A,f5:A,f6:A,f7:A}, hl:["q"]}
+]});
+</script></body></html>

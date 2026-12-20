@@ -1,0 +1,38 @@
+/* Step-through animation engine — Chadaram Shanmuk's Databricks DE Professional book */
+:root{--bg:#ffffff;--fg:#1d2433;--mut:#6b7385;--line:#c9cfdb;--acc:#ff5722;--blue:#3366cc;--green:#2e8b57;
+--red:#c62828;--amber:#e8a317;--purple:#7b4fc9;--teal:#138d90;--box:#f4f6fa;--hl:#fff2cc}
+@media (prefers-color-scheme:dark){:root{--bg:#171a23;--fg:#e8ebf2;--mut:#9aa3b5;--line:#3b4256;--box:#222737;--hl:#4a3f17}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+.anim{display:flex;flex-direction:column;height:100vh;padding:10px 14px}
+.anim h1{font-size:15px;margin:0 0 4px;font-weight:700}
+.anim .sub{font-size:12px;color:var(--mut);margin-bottom:4px}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.stage svg{width:100%;height:100%;max-height:100%}
+.caption{min-height:62px;padding:8px 12px;border-left:4px solid var(--acc);background:var(--box);border-radius:6px;font-size:13.5px}
+.caption b{color:var(--acc)}
+.controls{display:flex;align-items:center;gap:8px;margin-top:8px}
+.controls button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--box);color:var(--fg);
+ border-radius:6px;padding:4px 12px;cursor:pointer}
+.controls button.play{background:var(--acc);color:#fff;border-color:var(--acc)}
+.controls .count{font-size:12px;color:var(--mut);margin-left:auto}
+.dots{display:flex;gap:4px;flex-wrap:wrap}
+.dots span{width:9px;height:9px;border-radius:50%;background:var(--line);cursor:pointer}
+.dots span.on{background:var(--acc)}
+/* SVG vocabulary */
+svg text{fill:var(--fg);font-family:inherit}
+svg .mut{fill:var(--mut)}
+svg .box{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .ln{stroke:var(--line);stroke-width:2;fill:none}
+svg .arrow{stroke:var(--mut);stroke-width:2;fill:none;marker-end:url(#arr)}
+svg .acc{fill:var(--acc)} svg .blue{fill:var(--blue)} svg .green{fill:var(--green)} svg .red{fill:var(--red)}
+svg .amber{fill:var(--amber)} svg .purple{fill:var(--purple)} svg .teal{fill:var(--teal)}
+svg .s-acc{stroke:var(--acc)} svg .s-blue{stroke:var(--blue)} svg .s-green{stroke:var(--green)} svg .s-red{stroke:var(--red)}
+svg .wtxt{fill:#fff;font-weight:600}
+svg .mono{font-family:Consolas,Menlo,monospace;font-size:12px}
+svg .small{font-size:11px}
+svg .big{font-size:16px;font-weight:700}
+.el{transition:opacity .55s ease,transform .7s ease;transform-box:fill-box}
+.el.hide{opacity:0;pointer-events:none}
+.el.hl > rect,.el.hl > circle,.el.hl > path, rect.el.hl{stroke:var(--acc)!important;stroke-width:3!important}
+.el.dim{opacity:.28}

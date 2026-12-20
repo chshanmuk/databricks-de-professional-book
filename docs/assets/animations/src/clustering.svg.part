@@ -1,0 +1,21 @@
+<svg viewBox="0 0 820 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text id="ttl" x="20" y="30" class="el big">Table orders · 6 data files · min/max of customer_id kept per file in the Delta log</text>
+<g id="f0" class="el"><rect x="30" y="60" width="112" height="120" rx="8" class="box"/><text x="40" y="82" class="small" font-weight="700">file 1</text><text id="r0" x="40" y="108" class="el mono small">cust 1–1000</text><text id="d0" x="40" y="130" class="el small mut">mixed dates</text></g>
+<g id="f1" class="el"><rect x="158" y="60" width="112" height="120" rx="8" class="box"/><text x="168" y="82" class="small" font-weight="700">file 2</text><text id="r1" x="168" y="108" class="el mono small">cust 1–1000</text><text id="d1" x="168" y="130" class="el small mut">mixed dates</text></g>
+<g id="f2" class="el"><rect x="286" y="60" width="112" height="120" rx="8" class="box"/><text x="296" y="82" class="small" font-weight="700">file 3</text><text id="r2" x="296" y="108" class="el mono small">cust 1–1000</text><text id="d2" x="296" y="130" class="el small mut">mixed dates</text></g>
+<g id="f3" class="el"><rect x="414" y="60" width="112" height="120" rx="8" class="box"/><text x="424" y="82" class="small" font-weight="700">file 4</text><text id="r3" x="424" y="108" class="el mono small">cust 1–1000</text><text id="d3" x="424" y="130" class="el small mut">mixed dates</text></g>
+<g id="f4" class="el"><rect x="542" y="60" width="112" height="120" rx="8" class="box"/><text x="552" y="82" class="small" font-weight="700">file 5</text><text id="r4" x="552" y="108" class="el mono small">cust 1–1000</text><text id="d4" x="552" y="130" class="el small mut">mixed dates</text></g>
+<g id="f5" class="el"><rect x="670" y="60" width="112" height="120" rx="8" class="box"/><text x="680" y="82" class="small" font-weight="700">file 6</text><text id="r5" x="680" y="108" class="el mono small">cust 1–1000</text><text id="d5" x="680" y="130" class="el small mut">mixed dates</text></g>
+<g id="f6" class="el hide"><rect x="30" y="200" width="112" height="80" rx="8" class="box" style="fill:rgba(232,163,23,.18)"/><text x="40" y="222" class="small" font-weight="700">new file 1</text><text id="nr6" x="40" y="246" class="el mono small">cust 1–1000</text><text id="n6" x="40" y="266" class="el small mut">not clustered yet</text></g>
+<g id="f7" class="el hide"><rect x="158" y="200" width="112" height="80" rx="8" class="box" style="fill:rgba(232,163,23,.18)"/><text x="168" y="222" class="small" font-weight="700">new file 2</text><text id="nr7" x="168" y="246" class="el mono small">cust 1–1000</text><text id="n7" x="168" y="266" class="el small mut">not clustered yet</text></g>
+<rect x="290" y="200" width="510" height="80" rx="8" class="box"/>
+<text x="302" y="222" class="small" font-weight="700">Query: SELECT … WHERE customer_id = 42</text>
+<text id="q" x="302" y="246" class="el mono small">files whose range contains 42: 6 of 6 → read all</text>
+<text id="q2" x="302" y="268" class="el small mut">data skipping can only skip files whose min/max excludes 42</text>
+<rect x="20" y="300" width="780" height="120" rx="8" class="box"/>
+<text x="32" y="322" class="small" font-weight="700">Cost of keeping it organised</text>
+<text id="c1" x="32" y="346" class="el small">Nothing organised yet.</text>
+<text id="c2" x="32" y="368" class="el small mut"> </text>
+<text id="c3" x="32" y="390" class="el small mut"> </text>
+</svg>

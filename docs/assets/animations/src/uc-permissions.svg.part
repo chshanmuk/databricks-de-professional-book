@@ -1,0 +1,16 @@
+<svg viewBox="0 0 820 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text id="ttl" x="20" y="28" class="el big">Group analysts · what can they read?</text>
+<g id="cat" class="el"><rect x="320" y="50" width="180" height="50" rx="8" class="box"/><text x="330" y="71" class="small" font-weight="700">catalog sales</text><text id="cats" x="330" y="90" class="el small mut">no grants</text></g>
+<path d="M410,100 L230,150" class="ln"/><path d="M410,100 L590,150" class="ln"/>
+<g id="sg" class="el"><rect x="140" y="150" width="180" height="50" rx="8" class="box"/><text x="150" y="171" class="small" font-weight="700">schema gold</text><text id="sgs" x="150" y="190" class="el small mut">no grants</text></g>
+<g id="ss" class="el"><rect x="500" y="150" width="180" height="50" rx="8" class="box"/><text x="510" y="171" class="small" font-weight="700">schema silver</text><text id="sss" x="510" y="190" class="el small mut">no grants</text></g>
+<path d="M230,200 L110,260" class="ln"/><path d="M230,200 L240,260" class="ln"/><path id="lnew" class="el hide ln" d="M230,200 L370,260"/><path d="M590,200 L590,260" class="ln"/>
+<g id="t1" class="el"><rect x="40" y="260" width="140" height="50" rx="8" class="box"/><text x="50" y="281" class="small" font-weight="700">orders</text><text id="t1s" x="50" y="300" class="el small mut">✗ no access</text></g>
+<g id="t2" class="el"><rect x="190" y="260" width="140" height="50" rx="8" class="box"/><text x="200" y="281" class="small" font-weight="700">customers</text><text id="t2s" x="200" y="300" class="el small mut">✗ no access</text></g>
+<g id="t3" class="el hide"><rect x="340" y="260" width="140" height="50" rx="8" class="box"/><text x="350" y="281" class="small" font-weight="700">returns (new)</text><text id="t3s" x="350" y="300" class="el small mut"></text></g>
+<g id="t4" class="el"><rect x="520" y="260" width="140" height="50" rx="8" class="box"/><text x="530" y="281" class="small" font-weight="700">raw_orders</text><text id="t4s" x="530" y="300" class="el small mut">✗ no access</text></g>
+<text id="g1" x="20" y="360" class="el mono small">GRANTS: —</text>
+<text id="g2" x="20" y="384" class="el mono small"> </text>
+<text id="g3" x="20" y="408" class="el mono small"> </text>
+</svg>

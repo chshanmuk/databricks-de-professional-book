@@ -1,0 +1,9 @@
+Anim.run({steps:[
+ {cap:"<b>Insert.</b> Key 7 arrives with seq 1. SCD1 gets one row. SCD2 gets a version that is <b>open</b> (<code>__END_AT</code> is null).", on:["e1","s7","h7a"], hl:["e1","s7"]},
+ {cap:"<b>Update with seq 3.</b> SCD1 overwrites the row. SCD2 <b>closes</b> the Pune version at 3 and opens a Hyderabad version.", on:["e2","h7b"], text:{s7t:"7   | Hyderabad | 3", h7a:"7   | Pune      | 1 → 3"}, hl:["e2","s7"]},
+ {cap:"<b>A late update arrives: seq 2.</b> It's older than seq 3. SCD1 <b>ignores</b> it, so the current city stays Hyderabad. SCD2 <b>slots it into history</b> between 1 and 3, and the neighbouring versions are re-closed.", on:["e3","ign3","h7c"], text:{h7a:"7   | Pune      | 1 → 2", h7b:"7   | Chennai   | 2 → 3"}, hl:["e3","ign3"]},
+ {cap:"<b>Insert key 9</b> with seq 4. A new row in SCD1 and a new open version in SCD2.", on:["e4","s9","h9a"], off:["ign3"], hl:["e4","s9"]},
+ {cap:"<b>Delete key 9 at seq 6.</b> SCD1 removes the row but keeps a hidden <b>tombstone</b> (key + seq). SCD2 doesn't delete anything: it <b>closes</b> the open version at 6.", on:["e5","tomb"], off:["s9"], text:{h9a:"9   | Delhi     | 4 → 6"}, hl:["e5","tomb"]},
+ {cap:"<b>A late update for the deleted key (seq 5).</b> The tombstone has seq 6, so SCD1 ignores it and key 9 <b>stays deleted</b>. A hand-written MERGE would have resurrected it. SCD2 records the version in history, still closed by the delete at 6.", on:["e6","ign6","h9b"], text:{h9a:"9   | Delhi     | 4 → 5"}, hl:["e6","ign6","h9b"]},
+ {cap:"<b>Reading the result.</b> SCD1 is the current state. In SCD2 the current rows are the ones with <code>__END_AT IS NULL</code>. Tombstones are garbage-collected after a retention period (two days by default), so a change that arrives later than that can re-insert a key.", on:["cur"], hl:["cur"]}
+]});

@@ -1,0 +1,32 @@
+<svg viewBox="0 0 820 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text x="20" y="26" class="el big" id="upd">Update 1</text>
+<rect x="10" y="40" width="170" height="300" rx="10" class="box"/><text x="22" y="62" font-weight="700">Source files</text>
+<g id="fa" class="el"><rect x="22" y="76" width="146" height="34" rx="6" class="blue"/><text x="32" y="98" class="wtxt mono small">A: EU 10, US 5</text></g>
+<g id="fb" class="el"><rect x="22" y="118" width="146" height="34" rx="6" class="blue"/><text x="32" y="140" class="wtxt mono small">B: EU 7</text></g>
+<g id="fc" class="el hide"><rect x="22" y="160" width="146" height="34" rx="6" class="teal"/><text x="32" y="182" class="wtxt mono small">C: US 8</text></g>
+<g id="fd" class="el hide"><rect x="22" y="202" width="146" height="34" rx="6" class="purple"/><text x="32" y="224" class="wtxt mono small">D: eu 4</text></g>
+<g id="expired" class="el hide"><line x1="22" y1="76" x2="168" y2="110" stroke="#c62828" stroke-width="3"/><text x="22" y="258" class="small" style="fill:#c62828">A expired (14-day retention)</text></g>
+<path class="arrow" d="M182,190 L218,190"/>
+<rect x="220" y="40" width="185" height="300" rx="10" class="box"/><text x="232" y="62" font-weight="700">silver · STREAMING TABLE</text>
+<text x="232" y="88" id="s1" class="el mono small">EU 10 · US 5 · EU 7</text>
+<text x="232" y="110" id="s2" class="el hide mono small">+ US 8   (only C read)</text>
+<text x="232" y="132" id="s3" class="el hide mono small">+ EU 4   (new logic: upper())</text>
+<text x="232" y="160" id="s4" class="el hide small" style="fill:#c62828">old rows NOT reprocessed</text>
+<text x="232" y="188" id="ckpt" class="el small mut">checkpoint offset: after B</text>
+<g id="sfail" class="el hide"><rect x="232" y="210" width="162" height="50" rx="6" class="red"/><text x="240" y="230" class="wtxt small">source row UPDATED →</text><text x="240" y="248" class="wtxt small">stream fails (not append)</text></g>
+<g id="sfr" class="el hide"><rect x="232" y="270" width="162" height="56" rx="6" class="amber"/><text x="240" y="290" class="wtxt small">FULL REFRESH: truncated,</text><text x="240" y="308" class="wtxt small">reread B, C, D only → A lost</text></g>
+<path class="arrow" d="M407,190 L443,190"/>
+<rect x="445" y="40" width="200" height="300" rx="10" class="box"/><text x="457" y="62" font-weight="700">gold · MATERIALIZED VIEW</text>
+<text x="457" y="86" class="mono small mut">SUM(amount) BY region</text>
+<text x="457" y="110" id="m1" class="el mono small">EU 17 · US 5</text>
+<text x="457" y="132" id="m2" class="el hide mono small">refresh: US group only → US 13</text>
+<text x="457" y="154" id="m3" class="el hide mono small">recompute with upper(): EU 21</text>
+<text x="457" y="176" id="m4" class="el hide mono small">update picked up next refresh ✔</text>
+<text x="457" y="204" id="tech" class="el small mut">technique: complete (first run)</text>
+<rect x="665" y="40" width="145" height="300" rx="10" class="box"/><text x="675" y="62" font-weight="700">cost of update</text>
+<text x="675" y="88" id="c1" class="el small">ST: all files</text>
+<text x="675" y="108" id="c2" class="el small">MV: full compute</text>
+<text x="10" y="370" class="small mut">Streaming table: each row processed once, cost ∝ new data. Materialized view: result always equals the query.</text>
+<text x="10" y="392" class="small mut">Incremental MV refresh needs serverless + deterministic query; sources with row tracking / CDF / deletion vectors.</text>
+</svg>

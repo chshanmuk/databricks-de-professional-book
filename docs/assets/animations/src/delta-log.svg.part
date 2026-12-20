@@ -1,0 +1,25 @@
+<svg viewBox="0 0 820 430" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text x="20" y="24" class="big">_delta_log/  (the transaction log)</text>
+<text x="440" y="24" class="big">table directory  (Parquet data files)</text>
+<line x1="410" y1="10" x2="410" y2="420" class="ln"/>
+<g id="c0" class="el hide"><rect x="20" y="40" width="370" height="34" rx="6" class="box"/><text x="32" y="62" class="mono">00000.json  protocol + metaData (schema)</text></g>
+<g id="c1" class="el hide"><rect x="20" y="82" width="370" height="34" rx="6" class="box"/><text x="32" y="104" class="mono">00001.json  add A, add B</text></g>
+<g id="c2" class="el hide"><rect x="20" y="124" width="370" height="34" rx="6" class="box"/><text x="32" y="146" class="mono">00002.json  add C</text></g>
+<g id="c3" class="el hide"><rect x="20" y="166" width="370" height="34" rx="6" class="box"/><text x="32" y="188" class="mono">00003.json  remove B, add B′   (UPDATE)</text></g>
+<g id="w1" class="el hide"><rect x="20" y="208" width="178" height="34" rx="6" class="box" style="fill:rgba(51,102,204,.2)"/><text x="28" y="230" class="mono small">writer 1 → 00004.json ✔</text></g>
+<g id="w2" class="el hide"><rect x="212" y="208" width="178" height="34" rx="6" class="box" style="fill:rgba(198,40,40,.2)"/><text x="220" y="230" class="mono small">writer 2 → 00004.json ✘</text></g>
+<g id="c5" class="el hide"><rect x="20" y="250" width="370" height="34" rx="6" class="box"/><text x="32" y="272" class="mono">00005.json  writer 2 retried → add D</text></g>
+<g id="ck" class="el hide"><rect x="20" y="292" width="370" height="34" rx="6" class="box" style="fill:rgba(232,163,23,.22)"/><text x="32" y="314" class="mono">00010.checkpoint.parquet + _last_checkpoint</text></g>
+<g id="c6" class="el hide"><rect x="20" y="334" width="370" height="34" rx="6" class="box"/><text x="32" y="356" class="mono">00006.json  DELETE → add DV for C (C kept)</text></g>
+<g id="fA" class="el hide"><rect x="440" y="50" width="100" height="62" rx="8" class="blue"/><text x="452" y="86" class="wtxt">part-A</text></g>
+<g id="fB" class="el hide"><rect x="560" y="50" width="100" height="62" rx="8" class="blue"/><text x="572" y="86" class="wtxt">part-B</text></g>
+<g id="fC" class="el hide"><rect x="680" y="50" width="100" height="62" rx="8" class="blue"/><text x="692" y="86" class="wtxt">part-C</text></g>
+<g id="fB2" class="el hide"><rect x="560" y="135" width="100" height="62" rx="8" class="green"/><text x="572" y="171" class="wtxt">part-B′</text></g>
+<g id="fD" class="el hide"><rect x="440" y="135" width="100" height="62" rx="8" class="blue"/><text x="452" y="171" class="wtxt">part-D</text></g>
+<g id="dv" class="el hide"><rect x="680" y="135" width="100" height="62" rx="8" class="amber"/><text x="690" y="163" class="wtxt small">deletion</text><text x="690" y="180" class="wtxt small">vector (C)</text></g>
+<g id="tomb" class="el hide"><line x1="560" y1="50" x2="660" y2="112" stroke="#c62828" stroke-width="3"/><line x1="660" y1="50" x2="560" y2="112" stroke="#c62828" stroke-width="3"/></g>
+<g id="snap" class="el hide"><rect x="440" y="230" width="350" height="76" rx="8" class="box"/><text x="452" y="256" id="snapT" class="el">Current snapshot (v1): A, B</text><text x="452" y="282" class="mut small">readers replay JSON commits from the last checkpoint</text></g>
+<g id="tt" class="el hide"><rect x="440" y="320" width="350" height="56" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text x="452" y="344" class="mono small">SELECT * FROM t VERSION AS OF 2</text><text x="452" y="364" class="small" id="ttT">→ replays 00000–00002 → A, B, C</text></g>
+<g id="vac" class="el hide"><rect x="440" y="390" width="350" height="32" rx="8" class="red"/><text x="452" y="411" class="wtxt small">VACUUM (7-day default) deleted part-B → v2 now unreadable</text></g>
+</svg>

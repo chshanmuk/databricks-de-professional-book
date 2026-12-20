@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Shuffle, broadcast and skew</title></head><body>
+<div class="anim"><h1>Shuffle, broadcast and skew</h1><div class="sub">How Spark joins two tables, what goes wrong with a hot key, and how AQE fixes it</div><div class="stage">
+<svg viewBox="0 0 820 460" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text id="ttl" x="20" y="28" class="el big">orders JOIN customers ON customer_id · 4 executors</text>
+<g id="big" class="el"><rect x="20" y="60" width="170" height="56" rx="8" class="blue"/><text x="32" y="84" class="wtxt">orders</text><text x="32" y="104" class="wtxt small">500 GB, fact</text></g>
+<g id="small" class="el"><rect x="20" y="140" width="170" height="56" rx="8" class="green"/><text x="32" y="164" class="wtxt">customers</text><text id="smt" x="32" y="184" class="el wtxt small">40 MB, dimension</text></g>
+<g id="shuf" class="el hide"><path d="M190,88 C240,88 240,95 290,95" class="arrow"/><path d="M190,88 C240,88 240,150 290,150" class="arrow"/><path d="M190,88 C240,88 240,205 290,205" class="arrow"/><path d="M190,88 C240,88 240,260 290,260" class="arrow"/><path d="M190,168 C240,168 240,100 290,100" class="arrow"/><path d="M190,168 C240,168 240,155 290,155" class="arrow"/><path d="M190,168 C240,168 240,210 290,210" class="arrow"/><path d="M190,168 C240,168 240,265 290,265" class="arrow"/><text x="200" y="300" class="small mut">shuffle (Exchange) by hash(customer_id)</text></g>
+<text id="colh" x="300" y="62" class="el small" font-weight="700">tasks · one per shuffle partition</text>
+<text id="pl0" x="300" y="100" class="el small mono">p0</text>
+<g id="b0" class="el hide"><rect x="340" y="84" width="150" height="26" rx="4" class="teal"/><text x="348" y="102" class="wtxt small">1.2 GB</text></g>
+<text id="pl1" x="300" y="155" class="el small mono">p1</text>
+<g id="b1" class="el hide"><rect x="340" y="139" width="170" height="26" rx="4" class="teal"/><text x="348" y="157" class="wtxt small">1.4 GB</text></g>
+<text id="pl2" x="300" y="210" class="el small mono">p2</text>
+<g id="b2" class="el hide"><rect x="340" y="194" width="140" height="26" rx="4" class="teal"/><text x="348" y="212" class="wtxt small">1.1 GB</text></g>
+<text id="pl3" x="300" y="265" class="el small mono">p3</text>
+<g id="b3" class="el hide"><rect x="340" y="249" width="160" height="26" rx="4" class="teal"/><text x="348" y="267" class="wtxt small">1.3 GB</text></g>
+<g id="bx" class="el hide"><rect x="340" y="139" width="440" height="26" rx="4" class="red"/><text x="348" y="157" class="wtxt small">120 GB · key C-42 · spills to disk · 45 min</text></g>
+<g id="s0" class="el hide"><rect x="340" y="135" width="160" height="10" rx="3" class="amber"/></g>
+<g id="s1" class="el hide"><rect x="340" y="147" width="160" height="10" rx="3" class="amber"/></g>
+<g id="s2" class="el hide"><rect x="340" y="159" width="160" height="10" rx="3" class="amber"/></g>
+<text id="stxt" x="510" y="157" class="el hide small">p1 split into 3 tasks (AQE); customers side copied to each</text>
+<g id="c0" class="el hide"><rect x="520" y="84" width="70" height="26" rx="4" class="green"/><text x="528" y="102" class="wtxt small">copy</text></g>
+<g id="c1" class="el hide"><rect x="520" y="139" width="70" height="26" rx="4" class="green"/><text x="528" y="157" class="wtxt small">copy</text></g>
+<g id="c2" class="el hide"><rect x="520" y="194" width="70" height="26" rx="4" class="green"/><text x="528" y="212" class="wtxt small">copy</text></g>
+<g id="c3" class="el hide"><rect x="520" y="249" width="70" height="26" rx="4" class="green"/><text x="528" y="267" class="wtxt small">copy</text></g>
+<g id="bc" class="el hide"><path d="M190,168 C250,168 470,40 555,80" class="arrow"/><text x="210" y="320" class="small mut">broadcast: whole small table sent to every executor</text></g>
+<g id="m0" class="el hide"><rect x="340" y="306" width="24" height="18" rx="3" class="purple"/></g>
+<g id="m1" class="el hide"><rect x="370" y="306" width="24" height="18" rx="3" class="purple"/></g>
+<g id="m2" class="el hide"><rect x="400" y="306" width="24" height="18" rx="3" class="purple"/></g>
+<g id="m3" class="el hide"><rect x="430" y="306" width="24" height="18" rx="3" class="purple"/></g>
+<g id="m4" class="el hide"><rect x="460" y="306" width="24" height="18" rx="3" class="purple"/></g>
+<g id="m5" class="el hide"><rect x="490" y="306" width="24" height="18" rx="3" class="purple"/></g>
+<g id="m6" class="el hide"><rect x="520" y="306" width="24" height="18" rx="3" class="purple"/></g>
+<g id="m7" class="el hide"><rect x="550" y="306" width="24" height="18" rx="3" class="purple"/></g>
+<text id="mtxt" x="340" y="340" class="el hide small">8 tiny shuffle partitions…</text>
+<line x1="300" y1="370" x2="790" y2="370" class="ln"/>
+<text id="tt" x="300" y="395" class="el" font-weight="700">stage time: —</text>
+<text id="plan" x="300" y="420" class="el small mono mut">plan: —</text>
+</svg></div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({steps:[
+ {cap:"Two tables to join. <b>orders</b> is huge, <b>customers</b> is small. Rows with the same <code>customer_id</code> must end up on the <b>same executor</b> to be joined. Spark has two main ways to make that happen: move both sides (<b>shuffle</b>) or copy the small side everywhere (<b>broadcast</b>).", hl:["big","small"]},
+ {cap:"<b>Sort-merge join</b> (the default for two large sides): both tables are <b>shuffled</b> by <code>hash(customer_id)</code> into shuffle partitions, then each task sorts and merges its partition. Shuffle means writing to disk and sending over the network: the most expensive step in most queries.", on:["shuf","b0","b1","b2","b3"], text:{tt:"stage time: ≈ 6 min (even partitions)", plan:"plan: SortMergeJoin ← Exchange hashpartitioning ×2"}},
+ {cap:"<b>Data skew</b>: one customer (C-42) owns a quarter of all orders. All its rows hash to <b>p1</b>, so one task gets 120 GB while the others get about 1 GB. The stage can't finish until that <b>straggler</b> does, and it <b>spills</b> to disk. In the Spark UI: one task far slower than the median, with a huge shuffle read.", off:["b1"], on:["bx"], text:{tt:"stage time: ≈ 45 min (one straggler)", plan:"plan: same plan, but task p1 max ≫ median"}, hl:["bx"]},
+ {cap:"<b>AQE skew-join optimization</b> (<code>spark.sql.adaptive.skewJoin.enabled</code>, on by default): at runtime AQE sees p1 is far bigger than the median, <b>splits</b> it into several tasks, and copies the matching customers partition to each. No code change. Other fixes: broadcast the small side, or <b>salt</b> the hot key manually.", off:["bx"], on:["s0","s1","s2","stxt"], text:{tt:"stage time: ≈ 9 min", plan:"plan: SortMergeJoin (skew=true) in AdaptiveSparkPlan"}, hl:["s0","s1","s2"]},
+ {cap:"<b>Broadcast hash join</b>: customers is small enough (under <code>spark.sql.autoBroadcastJoinThreshold</code>, 10 MB by default for static plans; AQE can also convert at runtime using real sizes, or force it with a <code>BROADCAST</code> hint). The whole small table is <b>copied to every executor</b>, and orders is <b>not shuffled at all</b>. Skew stops mattering. Too large a broadcast causes driver or executor out-of-memory errors.", off:["shuf","s0","s1","s2","stxt"], on:["bc","c0","c1","c2","c3","b1"], text:{colh:"executors · each joins its local orders splits", tt:"stage time: ≈ 3 min, no shuffle", plan:"plan: BroadcastHashJoin ← BroadcastExchange"}, hl:["c0","c1","c2","c3"]},
+ {cap:"<b>AQE coalescing</b>: after a shuffle, AQE merges many tiny partitions into fewer right-sized ones (target <code>spark.sql.adaptive.advisoryPartitionSizeInBytes</code>), so you rarely need to hand-tune <code>spark.sql.shuffle.partitions</code> (default 200). Too few partitions → spill; too many → task overhead. <b>Exam rule:</b> read the query profile first, then pick broadcast, AQE skew handling, salting or better file layout.", on:["m0","m1","m2","m3","m4","m5","m6","m7","mtxt"], move:{m1:[-30,0],m2:[-60,0],m3:[-90,0],m5:[-30,0],m6:[-60,0],m7:[-90,0]}, text:{mtxt:"…coalesced by AQE into 2 right-sized partitions"}}
+]});
+</script></body></html>

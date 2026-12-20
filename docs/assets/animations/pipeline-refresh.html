@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Streaming tables vs materialized views across refreshes</title></head><body>
+<div class="anim"><h1>Streaming tables vs materialized views across refreshes</h1><div class="sub">Incremental reads, incremental MV refresh, logic changes, upstream updates and full refresh</div><div class="stage">
+<svg viewBox="0 0 820 440" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text x="20" y="26" class="el big" id="upd">Update 1</text>
+<rect x="10" y="40" width="170" height="300" rx="10" class="box"/><text x="22" y="62" font-weight="700">Source files</text>
+<g id="fa" class="el"><rect x="22" y="76" width="146" height="34" rx="6" class="blue"/><text x="32" y="98" class="wtxt mono small">A: EU 10, US 5</text></g>
+<g id="fb" class="el"><rect x="22" y="118" width="146" height="34" rx="6" class="blue"/><text x="32" y="140" class="wtxt mono small">B: EU 7</text></g>
+<g id="fc" class="el hide"><rect x="22" y="160" width="146" height="34" rx="6" class="teal"/><text x="32" y="182" class="wtxt mono small">C: US 8</text></g>
+<g id="fd" class="el hide"><rect x="22" y="202" width="146" height="34" rx="6" class="purple"/><text x="32" y="224" class="wtxt mono small">D: eu 4</text></g>
+<g id="expired" class="el hide"><line x1="22" y1="76" x2="168" y2="110" stroke="#c62828" stroke-width="3"/><text x="22" y="258" class="small" style="fill:#c62828">A expired (14-day retention)</text></g>
+<path class="arrow" d="M182,190 L218,190"/>
+<rect x="220" y="40" width="185" height="300" rx="10" class="box"/><text x="232" y="62" font-weight="700">silver · STREAMING TABLE</text>
+<text x="232" y="88" id="s1" class="el mono small">EU 10 · US 5 · EU 7</text>
+<text x="232" y="110" id="s2" class="el hide mono small">+ US 8   (only C read)</text>
+<text x="232" y="132" id="s3" class="el hide mono small">+ EU 4   (new logic: upper())</text>
+<text x="232" y="160" id="s4" class="el hide small" style="fill:#c62828">old rows NOT reprocessed</text>
+<text x="232" y="188" id="ckpt" class="el small mut">checkpoint offset: after B</text>
+<g id="sfail" class="el hide"><rect x="232" y="210" width="162" height="50" rx="6" class="red"/><text x="240" y="230" class="wtxt small">source row UPDATED →</text><text x="240" y="248" class="wtxt small">stream fails (not append)</text></g>
+<g id="sfr" class="el hide"><rect x="232" y="270" width="162" height="56" rx="6" class="amber"/><text x="240" y="290" class="wtxt small">FULL REFRESH: truncated,</text><text x="240" y="308" class="wtxt small">reread B, C, D only → A lost</text></g>
+<path class="arrow" d="M407,190 L443,190"/>
+<rect x="445" y="40" width="200" height="300" rx="10" class="box"/><text x="457" y="62" font-weight="700">gold · MATERIALIZED VIEW</text>
+<text x="457" y="86" class="mono small mut">SUM(amount) BY region</text>
+<text x="457" y="110" id="m1" class="el mono small">EU 17 · US 5</text>
+<text x="457" y="132" id="m2" class="el hide mono small">refresh: US group only → US 13</text>
+<text x="457" y="154" id="m3" class="el hide mono small">recompute with upper(): EU 21</text>
+<text x="457" y="176" id="m4" class="el hide mono small">update picked up next refresh ✔</text>
+<text x="457" y="204" id="tech" class="el small mut">technique: complete (first run)</text>
+<rect x="665" y="40" width="145" height="300" rx="10" class="box"/><text x="675" y="62" font-weight="700">cost of update</text>
+<text x="675" y="88" id="c1" class="el small">ST: all files</text>
+<text x="675" y="108" id="c2" class="el small">MV: full compute</text>
+<text x="10" y="370" class="small mut">Streaming table: each row processed once, cost ∝ new data. Materialized view: result always equals the query.</text>
+<text x="10" y="392" class="small mut">Incremental MV refresh needs serverless + deterministic query; sources with row tracking / CDF / deletion vectors.</text>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({steps:[
+ {cap:"<b>Update 1.</b> Files A and B exist. The streaming table reads them once and records a checkpoint offset. The materialized view computes its aggregate from scratch because there's no previous result.", hl:["s1","m1"]},
+ {cap:"<b>Update 2: new file C.</b> The streaming table reads <b>only C</b>, starting from its checkpoint. The materialized view refreshes <b>incrementally</b>: only the US group changed, so only that group is recomputed.", on:["fc","s2","m2"], text:{upd:"Update 2",ckpt:"checkpoint offset: after C",tech:"technique: incremental (row-based)",c1:"ST: file C only",c2:"MV: 1 group"}, hl:["s2","m2"]},
+ {cap:"<b>Update 3: someone changes the logic</b> to <code>upper(region)</code>, and file D (region 'eu') arrives. The streaming table applies the new logic to <b>D only</b>. Rows from A to C keep the old logic. The MV's definition changed, so it recomputes everything with the new logic.", on:["fd","s3","s4","m3"], text:{upd:"Update 3",ckpt:"checkpoint offset: after D",tech:"technique: complete (definition changed)",c1:"ST: file D only",c2:"MV: full recompute"}, hl:["s3","s4","m3"]},
+ {cap:"<b>An upstream row is UPDATED</b> (for example a correction or a GDPR delete). A streaming table expects an append-only source, so it <b>fails</b>, unless you read with <code>skipChangeCommits</code>, which ignores the change. The materialized view simply reflects it at the next refresh.", on:["sfail","m4"], text:{upd:"Upstream change"}, hl:["sfail","m4"]},
+ {cap:"<b>Full refresh.</b> The streaming table is truncated and every <i>still-available</i> source file is reread. File A has expired, so its rows are <b>gone for good</b>. That's why bronze tables set <code>pipelines.reset.allowed = false</code>.", on:["sfr","expired"], off:["sfail"], text:{upd:"Full refresh",c1:"ST: all remaining files",c2:"MV: full compute"}, hl:["sfr","expired"]}
+]});
+</script></body></html>

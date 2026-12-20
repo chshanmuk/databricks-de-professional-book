@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Lakeflow Jobs: If/else, For each, Run if and repair</title></head><body>
+<div class="anim"><h1>Lakeflow Jobs: If/else, For each, Run if and repair</h1><div class="sub">One run of a job with branching, fan-out with concurrency, a failed iteration and a repair</div><div class="stage">
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<text x="20" y="30" id="runlbl" class="el big">Run #1</text>
+<rect x="325" y="60" width="150" height="210" rx="10" class="box" style="fill:none;stroke-dasharray:5 4"/>
+<text x="333" y="78" class="small mut">For each region · concurrency 2</text>
+<path class="arrow" d="M140,205 L168,205"/><path class="arrow" d="M290,205 L323,205"/>
+<path class="arrow" d="M230,230 L230,298"/><text x="236" y="270" class="small mut">false</text><text x="296" y="198" class="small mut">true</text>
+<path class="arrow" d="M475,205 L518,205"/><path class="arrow" d="M640,205 L668,205"/>
+<path class="ln" d="M460,112 L475,112 M460,172 L475,172 M460,232 L475,232"/>
+<g id="validate" class="el"><rect x="20" y="180" width="120" height="50" rx="8" class="box"/><text x="30" y="200" font-weight="700">validate</text><text x="30" y="218" class="small mut">sets row_count=3</text></g>
+<g id="has" class="el"><rect x="170" y="180" width="120" height="50" rx="8" class="box"/><text x="180" y="200" font-weight="700">has_rows</text><text x="180" y="218" class="small mut">If/else: 3 > 0 ?</text></g>
+<g id="notify" class="el"><rect x="170" y="300" width="120" height="50" rx="8" class="box"/><text x="180" y="320" font-weight="700">notify_empty</text><text x="180" y="338" class="small mut">outcome false</text></g>
+<g id="emea" class="el"><rect x="340" y="90" width="120" height="44" rx="8" class="box"/><text x="350" y="110" font-weight="700">emea</text><text x="350" y="128" class="small mut">iteration 1</text></g>
+<g id="apac" class="el"><rect x="340" y="150" width="120" height="44" rx="8" class="box"/><text x="350" y="170" font-weight="700">apac</text><text x="350" y="188" class="small mut">iteration 2</text></g>
+<g id="amer" class="el"><rect x="340" y="210" width="120" height="44" rx="8" class="box"/><text x="350" y="230" font-weight="700">amer</text><text x="350" y="248" class="small mut">iteration 3</text></g>
+<g id="publish" class="el"><rect x="520" y="180" width="120" height="50" rx="8" class="box"/><text x="530" y="200" font-weight="700">publish</text><text x="530" y="218" class="small mut">Run if ALL_SUCCESS</text></g>
+<g id="cleanup" class="el"><rect x="670" y="180" width="130" height="50" rx="8" class="box"/><text x="680" y="200" font-weight="700">cleanup</text><text x="680" y="218" class="small mut">Run if ALL_DONE</text></g>
+<text x="20" y="390" class="small mut">grey = pending · blue = running · green = succeeded · red = failed · faded = excluded / skipped</text>
+<text id="st_notify" x="170" y="368" class="el hide small mut">Excluded (not a failure)</text>
+<text id="st_pub" x="520" y="250" class="el hide small">Upstream failed → skipped</text>
+<text id="st_clean" x="670" y="250" class="el hide small">runs anyway</text>
+<text id="st_amer" x="340" y="275" class="el hide small mut">amer waits for a free slot</text>
+</svg></div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+var RUN='rgba(51,102,204,.35)', OK='rgba(46,139,87,.4)', BAD='rgba(198,40,40,.45)';
+Anim.run({steps:[
+ {cap:"<b>A run starts.</b> <code>validate</code> runs and sets the task values <code>row_count = 3</code> and <code>regions = [emea, apac, amer]</code>.", fill:{validate:RUN}, hl:["validate"]},
+ {cap:"<b>If/else.</b> <code>has_rows</code> compares <code>{{tasks.validate.values.row_count}}</code> with 0. The outcome is <b>true</b>, so <code>notify_empty</code> (the false branch) is marked <b>Excluded</b>, which isn't a failure.", fill:{validate:OK, has:OK}, dim:["notify"], on:["st_notify"], hl:["has"]},
+ {cap:"<b>For each fan-out.</b> The loop reads <code>regions</code> as its inputs. With <code>concurrency: 2</code>, emea and apac start, each receiving its element as <code>{{input}}</code>. amer waits.", fill:{emea:RUN, apac:RUN}, on:["st_amer"], hl:["emea","apac"]},
+ {cap:"<b>A slot frees up.</b> emea succeeds, so amer starts. apac hits an error and fails (after any retries configured on the nested task).", fill:{emea:OK, apac:BAD, amer:RUN}, off:["st_amer"], hl:["apac","amer"]},
+ {cap:"<b>The loop fails because one iteration failed.</b> <code>publish</code> (Run if ALL_SUCCESS) is <b>skipped</b>. <code>cleanup</code> (Run if ALL_DONE) <b>still runs</b>, which is why clean-up tasks use ALL_DONE.", fill:{amer:OK, cleanup:OK}, dim:["publish"], on:["st_pub","st_clean"], hl:["cleanup"]},
+ {cap:"<b>Repair the run</b> after fixing the bug. Only the failed iteration (apac) and the tasks that didn't succeed are rerun, in the <b>same run</b>, so emea and amer aren't reprocessed.", text:{runlbl:"Run #1 · repair"}, fill:{apac:RUN}, undim:["publish"], off:["st_pub","st_clean"], hl:["apac"]},
+ {cap:"<b>Repair complete.</b> apac succeeds, the For each task succeeds, and <code>publish</code> runs. The run history shows the original attempt and the repair together.", fill:{apac:OK, publish:OK}, hl:["publish"]}
+]});
+</script></body></html>

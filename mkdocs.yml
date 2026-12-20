@@ -1,0 +1,155 @@
+site_name: "Databricks Data Engineer Professional — The Complete Study Book"
+site_description: "A complete, exam-mapped textbook for the Databricks Certified Data Engineer Professional exam (guide dated Oct 9, 2026)."
+site_author: "Chadaram Shanmuk"
+site_url: "https://chshanmuk.github.io/databricks-de-professional-book/"
+repo_url: "https://github.com/chshanmuk/databricks-de-professional-book"
+repo_name: "chshanmuk/databricks-de-professional-book"
+copyright: "Copyright &copy; 2026 Chadaram Shanmuk. Written by Chadaram Shanmuk. Not affiliated with or endorsed by Databricks."
+
+theme:
+  name: material
+  language: en
+  custom_dir: overrides
+  icon:
+    logo: material/book-open-page-variant
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep orange
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep orange
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+
+extra_css:
+  - assets/css/book.css
+extra_javascript:
+  - assets/js/quiz.js
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+  - print-site:
+      add_to_navigation: false
+      add_cover_page: true
+      cover_page_template: "overrides/print_cover.tpl"
+      add_print_site_banner: false
+      enumerate_headings: false
+      add_table_of_contents: true
+      toc_depth: 2
+      print_page_title: "Databricks Data Engineer Professional — The Complete Study Book"
+
+extra:
+  author: "Chadaram Shanmuk"
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/chshanmuk/databricks-de-professional-book
+    - icon: fontawesome/brands/linkedin
+      link: https://www.linkedin.com/in/shanmuk-chadaram-data-engineer
+
+nav:
+  - Home: index.md
+  - Start here:
+      - How to use this book: start/how-to-use.md
+      - The exam at a glance: start/exam-format.md
+      - What you need (study plan & lab): start/what-you-need.md
+      - Objective coverage map: start/coverage-map.md
+  - "Part 0 · Foundations":
+      - "0. Spark & Delta internals refresher": chapters/00-foundations.md
+  - "Part 1 · Developing code (23%)":
+      - "1. Bundles, project structure & dependencies": chapters/01-bundles-dependencies.md
+      - "2. UDFs: Python, Pandas, SQL & Unity Catalog": chapters/02-udfs.md
+      - "3. Lakeflow Declarative Pipelines & Auto Loader": chapters/03-pipelines-autoloader.md
+      - "4. AUTO CDC, SCD Type 1 & Type 2": chapters/04-auto-cdc-scd.md
+      - "5. Lakeflow Jobs: orchestration & compute": chapters/05-lakeflow-jobs.md
+      - "6. Testing data pipelines": chapters/06-testing.md
+      - "7. Stateful Structured Streaming": chapters/07-stateful-streaming.md
+  - "Part 2 · Ingestion (12%)":
+      - "8. Ingesting from buses, files & databases": chapters/08-ingestion.md
+      - "9. OpenSharing, Clean Rooms & Federation": chapters/09-sharing-federation.md
+  - "Part 3 · Manipulation (12%)":
+      - "10. Windows, joins, VARIANT & AI functions": chapters/10-data-manipulation.md
+      - "11. Data quality expectations": chapters/11-data-quality.md
+  - "Part 4 · Monitoring (10%)":
+      - "12. Monitoring & alerting": chapters/12-monitoring.md
+  - "Part 5 · Cost & performance (15%)":
+      - "13. Delta optimization": chapters/13-delta-optimization.md
+      - "14. Query profiles & Spark tuning": chapters/14-query-tuning.md
+  - "Part 6 · Security (8%)":
+      - "15. Security & compliance": chapters/15-security.md
+  - "Part 7 · Governance (5%)":
+      - "16. Data governance": chapters/16-governance.md
+  - "Part 8 · Debug & deploy (10%)":
+      - "17. Debugging failures": chapters/17-debugging.md
+      - "18. Deploying with Bundles & Git CI/CD": chapters/18-deployment.md
+  - "Part 9 · Modeling (5%)":
+      - "19. Data modeling": chapters/19-data-modeling.md
+  - Practice:
+      - Mock exam 1 (timed): practice/mock-exam-1.md
+      - Mock exam 2 (timed): practice/mock-exam-2.md
+      - One-page cheat sheet: practice/cheat-sheet.md
+      - Exam-day strategy: practice/exam-day.md
+  - Appendix:
+      - Glossary & renamed features: appendix/glossary.md
+      - Animation gallery: appendix/animations.md
+      - About the author: appendix/author.md
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
