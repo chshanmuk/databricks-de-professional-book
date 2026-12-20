@@ -1,0 +1,67 @@
+name: Build and publish the book
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install MkDocs
+        run: pip install -r requirements.txt
+
+      - name: Build the website (strict)
+        run: mkdocs build --strict
+
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+        id: chrome
+
+      - name: Build the PDF
+        run: |
+          python -m http.server 8000 --directory site >/dev/null 2>&1 &
+          sleep 2
+          "${{ steps.chrome.outputs.chrome-path }}" --headless=new --no-sandbox --disable-gpu \
+            --no-pdf-header-footer --virtual-time-budget=60000 --run-all-compositor-stages-before-draw \
+            --print-to-pdf=site/databricks-de-professional-book.pdf \
+            http://localhost:8000/print_page/
+          ls -lh site/databricks-de-professional-book.pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: book-pdf
+          path: site/databricks-de-professional-book.pdf
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
