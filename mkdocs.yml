@@ -47,6 +47,7 @@ extra_css:
   - assets/css/book.css
 extra_javascript:
   - assets/js/quiz.js
+  - assets/js/scenario.js
 
 markdown_extensions:
   - abbr

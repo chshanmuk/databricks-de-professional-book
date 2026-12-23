@@ -1,0 +1,20 @@
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="ax" class="el"><text xml:space="preserve" x="20" y="30" class="big">table versions over time</text></g>
+<line x1="40" y1="90" x2="780" y2="90" class="ln"/>
+<g id="v0" class="el hide"><circle cx="80" cy="90" r="14" class="blue"/><text x="80" y="94" class="wtxt small" text-anchor="middle">v0</text></g>
+<g id="v1" class="el hide"><circle cx="220" cy="90" r="14" class="blue"/><text x="220" y="94" class="wtxt small" text-anchor="middle">v1</text></g>
+<g id="v2" class="el hide"><circle cx="360" cy="90" r="14" class="blue"/><text x="360" y="94" class="wtxt small" text-anchor="middle">v2</text></g>
+<g id="v3" class="el hide"><circle cx="500" cy="90" r="14" class="blue"/><text x="500" y="94" class="wtxt small" text-anchor="middle">v3</text></g>
+<g id="v4" class="el hide"><circle cx="640" cy="90" r="14" class="blue"/><text x="640" y="94" class="wtxt small" text-anchor="middle">v4</text></g>
+<g id="d0" class="el"><text xml:space="preserve" x="60" y="125" class="small mut">Dec 1</text></g>
+<g id="d1" class="el"><text xml:space="preserve" x="200" y="125" class="small mut">Dec 5</text></g>
+<g id="d2" class="el"><text xml:space="preserve" x="340" y="125" class="small mut">Dec 12</text></g>
+<g id="d3" class="el"><text xml:space="preserve" x="480" y="125" class="small mut">Dec 18</text></g>
+<g id="d4" class="el"><text xml:space="preserve" x="620" y="125" class="small mut">Dec 23</text></g>
+<g id="files" class="el hide"><rect x="20" y="150" width="780" height="60" rx="8" class="box"/><text xml:space="preserve" x="410.0" y="185.0" class="small" text-anchor="middle">data files: v0 files ... v2 files (removed by v3, still on disk as tombstones) ... current files</text></g>
+<g id="tt" class="el hide"><rect x="20" y="230" width="380" height="60" rx="8" class="box" style="fill:rgba(19,141,144,.2)"/><text xml:space="preserve" x="30" y="258.5" class="mono small">SELECT * FROM t TIMESTAMP AS OF &#x27;2026-12-12&#x27;</text><text xml:space="preserve" x="30" y="271.5" class="mono small">needs the files that made up v2</text></g>
+<g id="vac" class="el hide"><rect x="420" y="230" width="380" height="60" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="430" y="258.5" class="mono small">VACUUM t   (default RETAIN 168 HOURS = 7 days)</text><text xml:space="preserve" x="430" y="271.5" class="mono small">deletes unreferenced files older than 7 days</text></g>
+<g id="cut" class="el hide"><rect x="20" y="300" width="780" height="44" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="410.0" y="327.0" class="small" text-anchor="middle">Dec 23 − 7 days = Dec 16. Files removed before Dec 16 (the v2-only files) are deleted. Time travel to v2 now FAILS.</text></g>
+<g id="keep" class="el hide"><rect x="20" y="356" width="780" height="56" rx="8" class="box"/><text xml:space="preserve" x="30" y="382.5" class="small">Two separate settings: delta.deletedFileRetentionDuration (how long VACUUM keeps removed files)</text><text xml:space="preserve" x="30" y="395.5" class="small">and delta.logRetentionDuration (how long log history is kept, default 30 days). Both limit time travel.</text></g>
+</svg>

@@ -111,6 +111,9 @@ VACUUM main.crm.customers;                               -- then remove the old 
 !!! danger "Exam trap: GDPR with deletion vectors"
     After a `DELETE`, the row's bytes are **still in the original Parquet file**, just masked. To actually erase it you must **rewrite** the files (`REORG TABLE … APPLY (PURGE)` or OPTIMIZE) **and** `VACUUM` once the retention period has passed ([§15.5](15-security.md#155-purging-retention-and-the-right-to-erasure)).
 
+<iframe class="anim-frame" src="../../assets/animations/deletion-vectors.html" loading="lazy" title="Animation: Deletion vectors"></iframe>
+<div class="anim-print-note">Animation (online version): A delete rewriting a whole file without deletion vectors, compared with a small bitmap with them, and later compaction.</div>
+
 ---
 
 ## 13.4 Partitioning, Z-order and liquid clustering
@@ -259,6 +262,9 @@ Facts to remember:
 !!! question "How the exam asks"
     *"A gold aggregate must be updated incrementally from a silver table that receives updates and deletes."* → enable **CDF** on silver and process `table_changes` / `readChangeFeed` (or use a materialized view, which may refresh incrementally using the same change tracking). *"Which change type holds the old value of an updated row?"* → `update_preimage`.
 
+<iframe class="anim-frame" src="../../assets/animations/change-data-feed.html" loading="lazy" title="Animation: Change Data Feed"></iframe>
+<div class="anim-print-note">Animation (online version): An insert, update and delete producing insert, preimage, postimage and delete rows in the change feed.</div>
+
 ---
 
 ## 13.8 File sizing, compaction and VACUUM
@@ -284,6 +290,9 @@ Retention facts:
 - After VACUUM, time travel to versions whose files were removed **fails**.
 - VACUUM doesn't touch the transaction log. Log clean-up happens automatically at checkpoints according to the log retention.
 
+<iframe class="anim-frame" src="../../assets/animations/vacuum-timetravel.html" loading="lazy" title="Animation: VACUUM and time travel"></iframe>
+<div class="anim-print-note">Animation (online version): Versions over time, tombstoned files, VACUUM removing them after 7 days, and time travel failing afterwards.</div>
+
 ---
 
 ## 13.9 Lab
@@ -292,6 +301,73 @@ Retention facts:
 2. Enable deletion vectors, delete 10 rows, and look at `DESCRIBE HISTORY` (no rewritten files). Then `REORG … APPLY (PURGE)` and look again.
 3. Enable CDF, run an `UPDATE` and a `DELETE`, and query `table_changes`. Find the pre-image and post-image rows.
 4. Run the same aggregation twice on a cluster with SSD instances and compare the second run's scan time (disk cache hit).
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 13.1: Point lookups that read the whole table" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+`silver.events` is 4 TB, partitioned by `event_date`. Support engineers run `WHERE user_id = 'U-77'` all day, and each query scans almost every file. You also need to keep 7 days of time travel for audits. What do you change?
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<table><thead><tr><th>metric</th><th>before</th></tr></thead><tbody>
+<tr><td>files</td><td>310,000 (many under 10 MB)</td></tr>
+<tr><td>files read for one user_id</td><td>305,000</td></tr>
+<tr><td>query time</td><td>4 min</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+-- Replace partitioning with liquid clustering on the lookup key + date
+CREATE OR REPLACE TABLE silver.events_v2
+CLUSTER BY (user_id, event_date)
+AS SELECT * FROM silver.events;
+
+OPTIMIZE silver.events_v2;            -- clusters existing data
+-- later writes cluster incrementally; Predictive Optimization runs OPTIMIZE for you
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. **Why it was slow:** each file holds many users, so the min/max statistics for `user_id` in every file cover almost the whole range. Data skipping can't rule files out.
+2. **Small files** from daily partitions made it worse: 310k files means a lot of metadata and task overhead.
+3. **Liquid clustering** reorganizes rows so each file holds a narrow range of `user_id`. Now the statistics are tight and the query skips most files.
+4. **Changing the table:** liquid clustering can't be added to a partitioned table in place, so you rebuild it with CTAS (or deep clone and re-cluster).
+
+<table><thead><tr><th>metric</th><th>after</th></tr></thead><tbody>
+<tr class="row-new"><td>files</td><td>~32,000 (about 128 MB to 1 GB each)</td></tr>
+<tr class="row-new"><td>files read for one user_id</td><td>~40</td></tr>
+<tr class="row-new"><td>query time</td><td>6 s</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Lookups now read a few dozen files. Keep `delta.deletedFileRetentionDuration` at its default 7 days (or more) so the audit's time travel still works after VACUUM removes the files that OPTIMIZE replaced.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Someone ran `VACUUM ... RETAIN 0 HOURS` to save space"* → time travel to older versions now fails and concurrent readers can break. *"The clustering keys need to change next quarter"* → with liquid clustering you just `ALTER TABLE ... CLUSTER BY (...)`; no rewrite of old data is required.
+
+</div>
+
+</div>
 
 ---
 

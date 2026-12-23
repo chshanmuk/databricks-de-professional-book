@@ -65,6 +65,11 @@ QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC, ls
 !!! danger "Exam trap: windows on streams"
     Non-time window functions (`row_number() OVER …`) aren't supported on streaming DataFrames. Use `foreachBatch`, AUTO CDC or `dropDuplicatesWithinWatermark` instead ([Ch 7](07-stateful-streaming.md)). Time windows (`window()` in `groupBy`) are fine.
 
+<a id="window-playground"></a>
+
+<iframe class="anim-frame play" src="../../assets/animations/window-frames.html" loading="lazy" title="Interactive: Window function playground"></iframe>
+<div class="anim-print-note">Interactive playground (online version): An interactive table where you pick a window function and frame, and click a row to see the rows its frame covers.</div>
+
 ---
 
 ## 10.2 Joins
@@ -210,6 +215,9 @@ SELECT * FROM STREAM read_files('/Volumes/main/landing/events/',
     - Field names in paths are **case-sensitive**.
     - Very stable, frequently queried fields? Promote them to typed columns next to the VARIANT for the best data skipping.
 
+<iframe class="anim-frame" src="../../assets/animations/variant-parse.html" loading="lazy" title="Animation: Parsing JSON with VARIANT"></iframe>
+<div class="anim-print-note">Animation (online version): Raw JSON stored as VARIANT, fields read with path syntax and casts, and shredding for faster reads.</div>
+
 ---
 
 ## 10.5 AI functions in pipelines
@@ -276,6 +284,80 @@ FROM STREAM(bronze.tickets) t;
 2. Create a table with a duplicated timestamp and compare the running totals with the default `RANGE` frame and with `ROWS`.
 3. Load a folder of varied JSON events into a VARIANT column with `singleVariantColumn`, then query nested arrays with `variant_explode`.
 4. On a Free Edition workspace, run `ai_classify` and `ai_query` over 20 rows in a streaming table. Then deliberately break the prompt and use `failOnError => false`.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 10.1: Keep only the latest record per customer" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+A bronze table receives full customer records several times a day. Silver must keep one row per customer: the latest by `updated_at`. If two records tie, prefer the one from the CRM source.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>bronze.customers</strong></p>
+<table><thead><tr><th>customer_id</th><th>city</th><th>source</th><th>updated_at</th></tr></thead><tbody>
+<tr><td>C1</td><td>Vizag</td><td>web</td><td>2026-12-20 09:00</td></tr>
+<tr><td>C1</td><td>Hyderabad</td><td>crm</td><td>2026-12-22 18:00</td></tr>
+<tr><td>C2</td><td>Pune</td><td>web</td><td>2026-12-21 10:00</td></tr>
+<tr><td>C2</td><td>Goa</td><td>crm</td><td>2026-12-21 10:00</td></tr>
+<tr><td>C2</td><td>Chennai</td><td>web</td><td>2026-12-21 10:00</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+CREATE OR REPLACE TABLE silver.customers AS
+SELECT *
+FROM bronze.customers
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY customer_id
+  ORDER BY updated_at DESC,
+           CASE source WHEN 'crm' THEN 0 ELSE 1 END
+) = 1;
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. `PARTITION BY customer_id` splits the rows into one window per customer.
+2. `ORDER BY updated_at DESC` puts the newest first. For C2 three rows tie at 10:00, so the second sort key puts `crm` first.
+3. `ROW_NUMBER()` numbers 1, 2, 3… with no ties, and `QUALIFY` keeps only row 1, without a subquery.
+
+<table><thead><tr><th>customer_id</th><th>city</th><th>source</th><th>rn</th></tr></thead><tbody>
+<tr class="row-new"><td>C1</td><td>Hyderabad</td><td>crm</td><td>1</td></tr>
+<tr class="row-gone"><td>C1</td><td>Vizag</td><td>web</td><td>2</td></tr>
+<tr class="row-new"><td>C2</td><td>Goa</td><td>crm</td><td>1</td></tr>
+<tr class="row-gone"><td>C2</td><td>Pune</td><td>web</td><td>2</td></tr>
+<tr class="row-gone"><td>C2</td><td>Chennai</td><td>web</td><td>3</td></tr>
+</tbody></table>
+
+Change the function and frame yourself in the [window function playground](#window-playground).
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Silver has exactly one row per customer: C1 in Hyderabad, C2 in Goa. Without the tie-breaker, C2's result would change from run to run, because `ROW_NUMBER` picks any of the tied rows.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"`RANK()` instead of `ROW_NUMBER()` returns duplicates."* → ties all get rank 1. *"Do this incrementally as new data streams in"* → not with a window over the whole table; use `foreachBatch` + MERGE or AUTO CDC with `sequence_by`.
+
+</div>
+
+</div>
 
 ---
 

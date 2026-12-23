@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>The bundle loop: validate, deploy, run</title></head><body>
+<div class="anim"><h1>The bundle loop: validate, deploy, run</h1><div class="sub">One project, two targets</div><div class="stage">
+<svg viewBox="0 0 820 400" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="proj" class="el hide"><rect x="20" y="20" width="230" height="150" rx="8" class="box"/><text x="30" y="34" class="small mut">your repo</text><text xml:space="preserve" x="30" y="80.0" class="mono">databricks.yml</text><text xml:space="preserve" x="30" y="93.0" class="mono">resources/etl_job.yml</text><text xml:space="preserve" x="30" y="106.0" class="mono">src/etl/transform.py</text><text xml:space="preserve" x="30" y="119.0" class="mono">tests/</text><text xml:space="preserve" x="30" y="132.0" class="mono">pyproject.toml</text></g>
+<g id="yml" class="el hide"><rect x="20" y="190" width="230" height="160" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text xml:space="preserve" x="30" y="242.5" class="mono small">bundle: {name: orders}</text><text xml:space="preserve" x="30" y="255.5" class="mono small">targets:</text><text xml:space="preserve" x="30" y="268.5" class="mono small">  dev:  {mode: development,</text><text xml:space="preserve" x="30" y="281.5" class="mono small">        default: true}</text><text xml:space="preserve" x="30" y="294.5" class="mono small">  prod: {mode: production,</text><text xml:space="preserve" x="30" y="307.5" class="mono small">        run_as: sp-orders}</text></g>
+<g id="cV" class="el hide"><rect x="290" y="40" width="200" height="40" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text xml:space="preserve" x="390.0" y="65.0" class="mono" text-anchor="middle">bundle validate -t dev</text></g>
+<g id="cD" class="el hide"><rect x="290" y="110" width="200" height="40" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text xml:space="preserve" x="390.0" y="135.0" class="mono" text-anchor="middle">bundle deploy -t dev</text></g>
+<g id="cR" class="el hide"><rect x="290" y="180" width="200" height="40" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text xml:space="preserve" x="390.0" y="205.0" class="mono" text-anchor="middle">bundle run -t dev etl</text></g>
+<g id="cP" class="el hide"><rect x="290" y="250" width="200" height="40" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text xml:space="preserve" x="390.0" y="275.0" class="mono" text-anchor="middle">bundle deploy -t prod</text></g>
+<g id="cX" class="el hide"><rect x="290" y="320" width="200" height="40" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="390.0" y="345.0" class="mono" text-anchor="middle">bundle destroy -t dev</text></g>
+<g id="merge" class="el hide"><rect x="530" y="20" width="270" height="80" rx="8" class="box"/><text xml:space="preserve" x="665.0" y="52.0" class="small" text-anchor="middle">resolved config = top level</text><text xml:space="preserve" x="665.0" y="65.0" class="small" text-anchor="middle">+ dev overrides. Schema checked,</text><text xml:space="preserve" x="665.0" y="78.0" class="small" text-anchor="middle">variables filled in.</text></g>
+<g id="ws" class="el hide"><rect x="530" y="110" width="270" height="90" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text xml:space="preserve" x="540" y="147.0" class="mono small">.bundle/orders/dev/files ← code</text><text xml:space="preserve" x="540" y="160.0" class="mono small">job &quot;[dev shanmuk] etl&quot;</text><text xml:space="preserve" x="540" y="173.0" class="mono small">schedule PAUSED</text></g>
+<g id="run" class="el hide"><rect x="530" y="210" width="270" height="40" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text xml:space="preserve" x="665.0" y="235.0" class="small" text-anchor="middle">run 812 ▶ running as you</text></g>
+<g id="prod" class="el hide"><rect x="530" y="260" width="270" height="70" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text xml:space="preserve" x="540" y="287.0" class="mono small">job &quot;etl&quot;  (no prefix)</text><text xml:space="preserve" x="540" y="300.0" class="mono small">schedule ACTIVE</text><text xml:space="preserve" x="540" y="313.0" class="mono small">runs as service principal</text></g>
+<g id="gone" class="el hide"><rect x="530" y="340" width="270" height="40" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="665.0" y="365.0" class="small" text-anchor="middle">dev job + files removed (state)</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>A bundle is a folder</b> with <code>databricks.yml</code> at the root. Code, job and pipeline definitions, and tests live together in Git.",
+"on": [
+"proj"
+],
+"hl": [
+"proj"
+]
+},
+{
+"cap": "<b>Targets</b> describe where it goes. <code>dev</code> is the default and uses development mode; <code>prod</code> uses production mode and runs as a service principal.",
+"on": [
+"yml"
+],
+"hl": [
+"yml"
+]
+},
+{
+"cap": "<b>validate</b> merges the top-level settings with the target's overrides, fills in variables and checks the schema. Nothing is deployed.",
+"on": [
+"cV",
+"merge"
+],
+"hl": [
+"cV",
+"merge"
+]
+},
+{
+"cap": "<b>deploy</b> builds artifacts (such as a wheel), uploads files to the bundle root and creates or updates the job. Development mode prefixes names with <code>[dev &lt;you&gt;]</code> and pauses schedules so two people never collide.",
+"on": [
+"cD",
+"ws"
+],
+"hl": [
+"cD",
+"ws"
+]
+},
+{
+"cap": "<b>run</b> starts a deployed job or pipeline by its resource key and streams the run's progress back to your terminal.",
+"on": [
+"cR",
+"run"
+],
+"hl": [
+"cR",
+"run"
+]
+},
+{
+"cap": "<b>Same code, prod target.</b> No name prefix, schedules stay active, and <code>run_as</code> makes the job run as a service principal, not as whoever deployed it.",
+"on": [
+"cP",
+"prod"
+],
+"hl": [
+"cP",
+"prod"
+]
+},
+{
+"cap": "<b>destroy</b> removes what the bundle deployed for that target, using the deployment state it keeps in the workspace.",
+"on": [
+"cX",
+"gone"
+],
+"hl": [
+"cX",
+"gone"
+]
+}
+]});
+</script></body></html>

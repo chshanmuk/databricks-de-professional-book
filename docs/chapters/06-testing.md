@@ -154,6 +154,9 @@ On failure, the helper prints a row-by-row diff that shows exactly which rows di
     - `checkRowOrder=True` without an `ORDER BY` in the code under test makes the test **flaky**.
     - `count()` equality alone proves very little: two wrong DataFrames can have the same count.
 
+<iframe class="anim-frame" src="../../assets/animations/df-testing.html" loading="lazy" title="Animation: Comparing DataFrames in tests"></iframe>
+<div class="anim-print-note">Animation (online version): A test failing on row order and floating-point noise, then passing with assertDataFrameEqual and a tolerance.</div>
+
 ---
 
 ## 6.5 Where tests run
@@ -244,6 +247,85 @@ The memory sink is for tests and debugging only. It runs on the driver and isn't
 2. Write three tests: happy path, NULL keys, duplicates. Use `assertDataFrameEqual`.
 3. Run them twice: with local `pyspark`, then with Databricks Connect against serverless. Note any behaviour differences.
 4. Add a `test` target to your bundle with a job that runs the tests, and call it from a CI workflow.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 6.1: A unit test that fails for the wrong reason" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+You wrote a test for `add_tax(df)`, which adds an 18% GST column. The logic is right, but the test fails in CI and sometimes passes locally. Why, and how do you write the assertion properly?
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>input</strong></p>
+<table><thead><tr><th>item</th><th>price</th></tr></thead><tbody>
+<tr><td>pen</td><td>10.0</td></tr>
+<tr><td>book</td><td>250.0</td></tr>
+</tbody></table>
+
+<p class="sc-cap"><strong>what the function returns</strong></p>
+<table><thead><tr><th>item</th><th>price</th><th>price_with_tax</th></tr></thead><tbody>
+<tr><td>pen</td><td>10.0</td><td>11.799999999999999</td></tr>
+<tr><td>book</td><td>250.0</td><td>295.0</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```python
+# Fragile test
+def test_add_tax(spark):
+    out = add_tax(spark.createDataFrame([("pen", 10.0), ("book", 250.0)], "item string, price double"))
+    expected = [("pen", 10.0, 11.8), ("book", 250.0, 295.0)]
+    assert out.collect() == expected          # order + float problems
+```
+
+```python
+# Robust test
+from pyspark.testing import assertDataFrameEqual, assertSchemaEqual
+
+def test_add_tax(spark):
+    df = spark.createDataFrame([("pen", 10.0), ("book", 250.0)], "item string, price double")
+    out = add_tax(df)
+    expected = spark.createDataFrame(
+        [("book", 250.0, 295.0), ("pen", 10.0, 11.8)],
+        "item string, price double, price_with_tax double")
+    assertSchemaEqual(out.schema, expected.schema)
+    assertDataFrameEqual(out, expected, rtol=1e-6)   # ignores row order by default
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. `collect()` returns rows in partition order, which can change between a laptop and a cluster, so `==` on lists fails at random.
+2. `10.0 * 1.18` in floating point is `11.799999999999999`, not `11.8`, so an exact comparison fails every time.
+3. `assertDataFrameEqual` compares the rows as sets (unless you pass `checkRowOrder=True`) and allows the tolerance you give with `rtol`/`atol`.
+4. `assertSchemaEqual` catches a different failure: a column that became `decimal` or nullable without anyone noticing.
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+The test now fails only when the logic or schema is really wrong. Keep the transform as a pure function of DataFrames (no reads or writes inside), so the test needs only a small in-memory DataFrame and runs in seconds with Databricks Connect or local Spark.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Which comparison should a unit test use for DataFrames with floating-point columns?"* → `assertDataFrameEqual` with a tolerance. *"How do you test the full pipeline with real tables?"* → an **integration test**: deploy the bundle to a test target and run the job there, not a unit test.
+
+</div>
+
+</div>
 
 ---
 

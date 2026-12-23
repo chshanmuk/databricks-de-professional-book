@@ -187,6 +187,9 @@ On Databricks, **auto-optimized shuffle** (`spark.sql.shuffle.partitions = auto`
 !!! danger "Exam trap"
     AQE can only adapt **at shuffle boundaries** and only handles skew in **joins** (sort-merge and shuffled hash), not every skewed operation. Skew in a `groupBy` with a non-decomposable aggregate, or in a window function, may still need salting or a different approach.
 
+<iframe class="anim-frame" src="../../assets/animations/aqe.html" loading="lazy" title="Animation: Adaptive Query Execution"></iframe>
+<div class="anim-print-note">Animation (online version): AQE coalescing small shuffle partitions, switching to a broadcast join, and splitting a skewed partition.</div>
+
 ---
 
 ## 14.6 Skew: detect and fix
@@ -251,6 +254,9 @@ Sizing rule of thumb: aim for shuffle partitions of roughly **100–200 MB** eac
 | Balance | Even | Can be uneven, and reduces parallelism of the upstream stage too |
 | Use | Before a heavy operation that needs more or key-based partitions | Reducing output files at the end of a job |
 
+<iframe class="anim-frame" src="../../assets/animations/spill.html" loading="lazy" title="Animation: Spill"></iframe>
+<div class="anim-print-note">Animation (online version): A task's partition outgrowing its memory, spilling to disk, how it shows in the Spark UI, and the fixes.</div>
+
 ---
 
 ## 14.8 Photon, UDFs and the driver
@@ -294,6 +300,81 @@ The table to memorise:
 3. Turn skew join back on and re-run. Find `skew=true` in the final plan.
 4. Re-enable broadcast and compare the plan (`BroadcastHashJoin`, no Exchange on orders).
 5. Run a query with `WHERE date_format(order_ts,'yyyy-MM-dd') = …` on a table clustered by `order_ts`, then the range version. Compare **files pruned** in the profile.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 14.1: 199 tasks finish in seconds, one runs for 40 minutes" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+A job joins `orders` (2 billion rows) with `customers` (30 million rows) on `customer_id`. The join stage has 200 tasks. 199 finish in about 20 seconds; one runs for 40 minutes and sometimes fails with out-of-memory. Find the cause and the fix.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>orders per customer_id</strong></p>
+<table><thead><tr><th>customer_id</th><th>orders</th></tr></thead><tbody>
+<tr class="row-chg"><td>NULL (guest checkout)</td><td>610 million</td></tr>
+<tr><td>C-1001</td><td>4,200</td></tr>
+<tr><td>C-1002</td><td>3,900</td></tr>
+<tr><td>… 30M others</td><td>~45 each</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+-- Diagnose: how skewed is the key?
+SELECT customer_id, count(*) AS n
+FROM orders GROUP BY customer_id ORDER BY n DESC LIMIT 5;
+```
+
+```python
+# Fix 1: NULL keys can never match in an inner join, so drop them first
+o = spark.table("orders").where("customer_id IS NOT NULL")
+o.join(spark.table("customers"), "customer_id")
+
+# Fix 2 (for a left join that must keep guest orders): join the non-NULL part,
+# then union the NULL part back with empty customer columns
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. **Spark UI → Stages:** the join stage shows a max task duration of 40 min against a median of 20 s. That gap means skew.
+2. **Task metrics:** the slow task's shuffle read is about 70 GB; the median is 300 MB. It also shows large spill.
+3. **Query profile:** the operator is a SortMergeJoin on `customer_id`. All NULL keys hash to the same partition, so one task gets 610 million rows.
+4. **AQE skew join** may split that partition, but each split still carries rows that can never match, so it's wasted work.
+5. **Filter NULLs first:** the big partition disappears and the stage finishes in under a minute.
+
+<table><thead><tr><th>metric</th><th>before</th><th>after</th></tr></thead><tbody>
+<tr><td>max task time</td><td>40 min</td><td>35 s</td></tr>
+<tr><td>max shuffle read per task</td><td>70 GB</td><td>450 MB</td></tr>
+<tr><td>spill</td><td>52 GB</td><td>0</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Skew is a data problem first. Find the hot key, then remove it (NULLs), handle it separately, or spread it (AQE skew join, salting). A broadcast join also avoids it when the smaller side fits in memory, but 30 million customers usually don't.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Add more workers"* → doesn't help: the one big partition still lands on one task. *"`spark.sql.shuffle.partitions` = 2000"* → doesn't help either: all rows with the same key still hash to the same partition.
+
+</div>
+
+</div>
 
 ---
 

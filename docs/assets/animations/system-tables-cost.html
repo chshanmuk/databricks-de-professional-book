@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Finding the most expensive jobs with system tables</title></head><body>
+<div class="anim"><h1>Finding the most expensive jobs with system tables</h1><div class="sub">Usage × price × job names</div><div class="stage">
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="q" class="el hide"><rect x="20" y="20" width="780" height="90" rx="8" class="box"/><text xml:space="preserve" x="30" y="37.5" class="mono small">SELECT u.usage_metadata.job_id, j.name, SUM(u.usage_quantity * p.pricing.default) AS usd</text><text xml:space="preserve" x="30" y="50.5" class="mono small">FROM system.billing.usage u</text><text xml:space="preserve" x="30" y="63.5" class="mono small">JOIN system.billing.list_prices p ON u.sku_name = p.sku_name AND u.usage_end_time &gt;= p.price_start_time</text><text xml:space="preserve" x="30" y="76.5" class="mono small">  AND (p.price_end_time IS NULL OR u.usage_end_time &lt; p.price_end_time)</text><text xml:space="preserve" x="30" y="89.5" class="mono small">JOIN system.lakeflow.jobs j ON u.usage_metadata.job_id = j.job_id</text><text xml:space="preserve" x="30" y="102.5" class="mono small">WHERE u.usage_date &gt;= current_date() - 30  GROUP BY ALL ORDER BY usd DESC</text></g>
+<g id="u" class="el hide"><rect x="20" y="130" width="240" height="90" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text xml:space="preserve" x="140.0" y="167.0" class="small" text-anchor="middle">system.billing.usage</text><text xml:space="preserve" x="140.0" y="180.0" class="small" text-anchor="middle">DBUs per hour, SKU,</text><text xml:space="preserve" x="140.0" y="193.0" class="small" text-anchor="middle">usage_metadata.job_id</text></g>
+<g id="p" class="el hide"><rect x="290" y="130" width="240" height="90" rx="8" class="box" style="fill:rgba(19,141,144,.2)"/><text xml:space="preserve" x="410.0" y="173.5" class="small" text-anchor="middle">system.billing.list_prices</text><text xml:space="preserve" x="410.0" y="186.5" class="small" text-anchor="middle">price per SKU over time</text></g>
+<g id="j" class="el hide"><rect x="560" y="130" width="240" height="90" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text xml:space="preserve" x="680.0" y="167.0" class="small" text-anchor="middle">system.lakeflow.jobs</text><text xml:space="preserve" x="680.0" y="180.0" class="small" text-anchor="middle">job names (SCD2 table:</text><text xml:space="preserve" x="680.0" y="193.0" class="small" text-anchor="middle">latest row per job)</text></g>
+<g id="r" class="el hide"><text x="20" y="244" class="small mut">result</text><rect x="20" y="250" width="360" height="22" rx="4" class="acc"/><text x="26" y="265" class="wtxt mono small">job_id</text><text x="106" y="265" class="wtxt mono small">name</text><text x="266" y="265" class="wtxt mono small">usd (30 d)</text><rect x="20" y="272" width="360" height="22" class="box"/><text x="26" y="287" class="mono small">881</text><text x="106" y="287" class="mono small">orders_hourly</text><text x="266" y="287" class="mono small">1,920</text><rect x="20" y="294" width="360" height="22" class="box"/><text x="26" y="309" class="mono small">402</text><text x="106" y="309" class="mono small">ml_features</text><text x="266" y="309" class="mono small">610</text><rect x="20" y="316" width="360" height="22" class="box"/><text x="26" y="331" class="mono small">77</text><text x="106" y="331" class="mono small">daily_report</text><text x="266" y="331" class="mono small">35</text></g>
+<g id="why" class="el hide"><rect x="420" y="250" width="380" height="100" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text xml:space="preserve" x="430" y="285.5" class="small">orders_hourly: check system.lakeflow.job_run_timeline</text><text xml:space="preserve" x="430" y="298.5" class="small">for run length and job_task_run_timeline for the</text><text xml:space="preserve" x="430" y="311.5" class="small">slow task; then system.compute.clusters for</text><text xml:space="preserve" x="430" y="324.5" class="small">its size. Hourly + all-purpose cluster = waste.</text></g>
+<g id="other" class="el hide"><rect x="20" y="366" width="780" height="50" rx="8" class="box"/><text xml:space="preserve" x="410.0" y="389.5" class="small" text-anchor="middle">Other system tables: access.audit (who did what), access.table_lineage, query.history,</text><text xml:space="preserve" x="410.0" y="402.5" class="small" text-anchor="middle">compute.node_timeline, storage.predictive_optimization_operations_history</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>Question:</b> which jobs cost the most in the last 30 days? System tables answer it with SQL.",
+"on": [
+"q"
+],
+"hl": [
+"q"
+]
+},
+{
+"cap": "<b>billing.usage</b> records DBUs by SKU and carries the job id in <code>usage_metadata</code>.",
+"on": [
+"u"
+],
+"hl": [
+"u"
+]
+},
+{
+"cap": "<b>billing.list_prices</b> turns DBUs into list price. Join on SKU and the time the price was valid.",
+"on": [
+"p"
+],
+"hl": [
+"p"
+]
+},
+{
+"cap": "<b>lakeflow.jobs</b> gives readable names. It keeps history, so take the latest row per job in production queries.",
+"on": [
+"j"
+],
+"hl": [
+"j"
+]
+},
+{
+"cap": "<b>The result</b> ranks jobs by cost. One hourly job stands out.",
+"on": [
+"r"
+],
+"hl": [
+"r"
+]
+},
+{
+"cap": "<b>Drill in</b> with run and task timelines and compute tables to find out why it costs so much.",
+"on": [
+"why"
+],
+"hl": [
+"why"
+]
+},
+{
+"cap": "<b>Know the map</b> of system tables; questions name a need and you name the table.",
+"on": [
+"other"
+],
+"hl": [
+"other"
+]
+}
+]});
+</script></body></html>

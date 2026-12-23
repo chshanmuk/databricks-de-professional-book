@@ -74,6 +74,9 @@ SELECT * FROM sales.information_schema.table_tags WHERE tag_name = 'certified';
 - **`BROWSE`** privilege lets users discover objects and their metadata without reading data, and request access.
 - **Owners** are shown on every object, so make it a group that people can contact.
 
+<iframe class="anim-frame" src="../../assets/animations/tags.html" loading="lazy" title="Animation: Tags and comments"></iframe>
+<div class="anim-print-note">Animation (online version): Tags and comments set at catalog, table and column level, found through information_schema and used by policies.</div>
+
 ---
 
 ## 16.2 How permissions inherit
@@ -126,6 +129,71 @@ A **view** runs with the privileges of its **owner** for the underlying tables. 
 3. Reproduce the animation: grant SELECT on a schema, create a new table, query it as the group; then revoke on the table and confirm nothing changes.
 4. Create a view on a table the group can't read, grant SELECT on the view, and query it.
 5. Query `system.access.table_lineage` for the downstream tables of one silver table.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 16.1: SELECT granted, but the analyst still gets an error" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+You ran `GRANT SELECT ON TABLE main.finance.invoices TO analysts`. An analyst runs `SELECT * FROM main.finance.invoices` and gets *"User does not have USE SCHEMA on Schema 'main.finance'"*. What's missing, and what's the least-privilege fix?
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<table><thead><tr><th>securable</th><th>privileges for `analysts`</th></tr></thead><tbody>
+<tr class="row-gone"><td>catalog main</td><td>(none)</td></tr>
+<tr class="row-gone"><td>schema main.finance</td><td>(none)</td></tr>
+<tr><td>table main.finance.invoices</td><td>SELECT</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+GRANT USE CATALOG ON CATALOG main TO analysts;
+GRANT USE SCHEMA  ON SCHEMA  main.finance TO analysts;
+-- SELECT on the table is already granted
+
+-- Alternative: every table in the schema, now and later
+GRANT SELECT ON SCHEMA main.finance TO analysts;
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. Unity Catalog checks the path from the top: to reach a table you need **USE CATALOG** on its catalog and **USE SCHEMA** on its schema. Neither gives access to data by itself.
+2. Then it checks the object: **SELECT** on the table, or SELECT inherited from the schema or catalog.
+3. With all three, the query works. Granting `SELECT` on the schema covers tables created there later, because privileges inherit downward.
+
+<table><thead><tr><th>securable</th><th>privileges for `analysts`</th></tr></thead><tbody>
+<tr class="row-new"><td>catalog main</td><td>USE CATALOG</td></tr>
+<tr class="row-new"><td>schema main.finance</td><td>USE SCHEMA</td></tr>
+<tr><td>table main.finance.invoices</td><td>SELECT</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+The analyst can read invoices and nothing else in `main`. Watch it in the permissions animation in [section 16.2](#162-how-permissions-inherit): USE privileges open the path, SELECT opens the data.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Grant `ALL PRIVILEGES` on the catalog"* → works but breaks least privilege. *"The analyst can see the table but not query it"* → BROWSE lets people discover objects and read metadata without data access. *"Who owns the table can grant on it"* → yes: owners and users with MANAGE can grant.
+
+</div>
+
+</div>
 
 ---
 

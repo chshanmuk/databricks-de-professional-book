@@ -90,6 +90,9 @@ ALTER SHARE sales_share ADD VIEW main.sales.orders_by_country;
     - "Recipients modify the shared table" → impossible. Shares are read-only.
     - Shared views, notebooks, volumes and models are features for **D2D** recipients.
 
+<iframe class="anim-frame" src="../../assets/animations/sharing-flow.html" loading="lazy" title="Animation: How a share reaches a recipient"></iframe>
+<div class="anim-print-note">Animation (online version): A provider creating a share with history, granting it to a recipient, and the recipient mounting it as a catalog.</div>
+
 ---
 
 ## 9.2 Clean Rooms
@@ -195,6 +198,9 @@ WHERE o.order_date >= current_date() - INTERVAL 7 DAYS;
     - *"Which privilege lets a user create a foreign catalog from an existing connection?"* → `CREATE FOREIGN CATALOG` on the connection (with the metastore privilege to create catalogs).
     - *"Read thousands of Hive metastore tables stored in S3 without copying, under UC governance."* → **catalog federation** to the Hive metastore.
 
+<iframe class="anim-frame" src="../../assets/animations/federation-pushdown.html" loading="lazy" title="Animation: Federation and pushdown"></iframe>
+<div class="anim-print-note">Animation (online version): A federated query sending filters to PostgreSQL, getting back only matching rows, and joining them with a Delta table.</div>
+
 ---
 
 ## 9.5 Lab
@@ -202,6 +208,69 @@ WHERE o.order_date >= current_date() - INTERVAL 7 DAYS;
 1. In one workspace, create a share with a table `WITH HISTORY`, plus a D2O recipient. Open the activation link and read the table from a local Python session with the open sharing client.
 2. Add a dynamic view that filters by `CURRENT_RECIPIENT('country')`. Set different properties on two recipients and compare what each sees.
 3. Create a federation connection to a free PostgreSQL instance, then a foreign catalog. Look at a query profile to see the pushed-down filter.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 9.1: Sharing live sales data with two partners" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+You must share `gold.daily_sales` with two partners. Partner 1 also uses Databricks with Unity Catalog and wants to stream changes into its own pipelines. Partner 2 uses pandas and Power BI, with no Databricks. Neither may see other tables, and you don't want to copy data.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<table><thead><tr><th>recipient</th><th>platform</th><th>needs</th></tr></thead><tbody>
+<tr><td>Partner 1</td><td>Databricks + UC (another cloud)</td><td>streaming reads, table history</td></tr>
+<tr><td>Partner 2</td><td>pandas, Power BI</td><td>a daily read</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+CREATE SHARE sales_share;
+ALTER SHARE sales_share ADD TABLE gold.daily_sales WITH HISTORY;
+
+-- Partner 1: Databricks-to-Databricks, identified by its metastore
+CREATE RECIPIENT partner1 USING ID 'aws:eu-west-1:<metastore-uuid>';
+-- Partner 2: open sharing, gets a credential file via an activation link
+CREATE RECIPIENT partner2;
+
+GRANT SELECT ON SHARE sales_share TO RECIPIENT partner1;
+GRANT SELECT ON SHARE sales_share TO RECIPIENT partner2;
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. The share is a read-only list of objects. `WITH HISTORY` shares the table's history too, which enables time travel and streaming reads for the recipient.
+2. **Partner 1** sees the share as a provider in its metastore and runs `CREATE CATALOG sales FROM SHARE provider.sales_share`. It can now `spark.readStream.table("sales.default.daily_sales")`. No data is copied.
+3. **Partner 2** opens the activation link once and downloads a credential file. With the `delta-sharing` Python connector or Power BI's connector, it reads the table over HTTPS.
+4. Revoking access is one statement: `REVOKE SELECT ON SHARE sales_share FROM RECIPIENT partner2`.
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Both partners read the live table without copies or ETL. Databricks-to-Databricks gives Partner 1 streaming and governance in its own UC; open sharing reaches tools without Databricks. Cross-cloud reads do incur egress, which you can reduce for heavy readers with replicas or by sharing a smaller aggregate.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Share a table with a partner but hide the `margin` column and EU rows."* → share a **view** (or a partition subset), not the table. *"Two companies must join their customer lists without either seeing the other's raw data."* → a **Clean Room**, not a share.
+
+</div>
+
+</div>
 
 ---
 

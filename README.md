@@ -34,7 +34,7 @@ mkdocs serve          # http://127.0.0.1:8000
 mkdocs build --strict # static site in ./site
 ```
 
-Animations are plain HTML/SVG pages in `docs/assets/animations/`, assembled from `src/` with `scripts/build_anim.sh`. Mock exams are generated from `scripts/mocks/*.py` with `scripts/mocks/gen.py`.
+Animations are plain HTML/SVG pages in `docs/assets/animations/`, written as Python specs in `scripts/anim/` (run `python3 scripts/anim/ch13_14.py`, for example) and assembled with `scripts/build_anim.sh`. The three playgrounds are hand-written HTML in the same folder. Worked scenarios are generated from `scripts/scenarios/*.py` and placed into the chapters by `scripts/insert_extras.py`. Mock exams are generated from `scripts/mocks/*.py` with `scripts/mocks/gen.py`.
 
 ## Publishing
 

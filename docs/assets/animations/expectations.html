@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Expectations: warn, drop or fail on the same bad rows</title></head><body>
+<div class="anim"><h1>Expectations: warn, drop or fail on the same bad rows</h1><div class="sub">One rule, three actions</div><div class="stage">
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="in" class="el hide"><text x="20" y="34" class="small mut">4 incoming rows</text><rect x="20" y="40" width="210" height="22" rx="4" class="blue"/><text x="26" y="55" class="wtxt mono small">id</text><text x="76" y="55" class="wtxt mono small">amount</text><text x="156" y="55" class="wtxt mono small">region</text><rect x="20" y="62" width="210" height="22" class="box"/><text x="26" y="77" class="mono small">1</text><text x="76" y="77" class="mono small">20.0</text><text x="156" y="77" class="mono small">EU</text><rect x="20" y="84" width="210" height="22" class="box" style="fill:rgba(198,40,40,.18)"/><text x="26" y="99" class="mono small">2</text><text x="76" y="99" class="mono small">-5.0</text><text x="156" y="99" class="mono small">EU</text><rect x="20" y="106" width="210" height="22" class="box" style="fill:rgba(198,40,40,.18)"/><text x="26" y="121" class="mono small">3</text><text x="76" y="121" class="mono small">NULL</text><text x="156" y="121" class="mono small">US</text><rect x="20" y="128" width="210" height="22" class="box"/><text x="26" y="143" class="mono small">4</text><text x="76" y="143" class="mono small">12.5</text><text x="156" y="143" class="mono small">US</text></g>
+<g id="rule" class="el hide"><rect x="20" y="170" width="210" height="60" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text xml:space="preserve" x="30" y="198.5" class="mono small">@dp.expect*(&quot;valid_amount&quot;,</text><text xml:space="preserve" x="30" y="211.5" class="mono small">  &quot;amount &gt; 0&quot;)</text></g>
+<g id="w" class="el hide"><rect x="260" y="20" width="170" height="40" rx="8" class="amber"/><text xml:space="preserve" x="345.0" y="45.0" class="wtxt" text-anchor="middle">expect (warn)</text></g>
+<g id="d" class="el hide"><rect x="445" y="20" width="170" height="40" rx="8" class="blue"/><text xml:space="preserve" x="530.0" y="45.0" class="wtxt" text-anchor="middle">expect_or_drop</text></g>
+<g id="f" class="el hide"><rect x="630" y="20" width="170" height="40" rx="8" class="red"/><text xml:space="preserve" x="715.0" y="45.0" class="wtxt" text-anchor="middle">expect_or_fail</text></g>
+<g id="wo" class="el hide"><rect x="260" y="80" width="170" height="22" rx="4" class="amber"/><text x="266" y="95" class="wtxt mono small">id</text><text x="316" y="95" class="wtxt mono small">amount</text><rect x="260" y="102" width="170" height="22" class="box"/><text x="266" y="117" class="mono small">1</text><text x="316" y="117" class="mono small">20.0</text><rect x="260" y="124" width="170" height="22" class="box" style="fill:rgba(232,163,23,.24)"/><text x="266" y="139" class="mono small">2</text><text x="316" y="139" class="mono small">-5.0</text><rect x="260" y="146" width="170" height="22" class="box" style="fill:rgba(232,163,23,.24)"/><text x="266" y="161" class="mono small">3</text><text x="316" y="161" class="mono small">NULL</text><rect x="260" y="168" width="170" height="22" class="box"/><text x="266" y="183" class="mono small">4</text><text x="316" y="183" class="mono small">12.5</text></g>
+<g id="do" class="el hide"><rect x="445" y="80" width="170" height="22" rx="4" class="blue"/><text x="451" y="95" class="wtxt mono small">id</text><text x="501" y="95" class="wtxt mono small">amount</text><rect x="445" y="102" width="170" height="22" class="box"/><text x="451" y="117" class="mono small">1</text><text x="501" y="117" class="mono small">20.0</text><rect x="445" y="124" width="170" height="22" class="box"/><text x="451" y="139" class="mono small">4</text><text x="501" y="139" class="mono small">12.5</text></g>
+<g id="fo" class="el hide"><rect x="630" y="80" width="170" height="110" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="715.0" y="120.5" class="small" text-anchor="middle">update FAILS</text><text xml:space="preserve" x="715.0" y="133.5" class="small" text-anchor="middle">no rows written;</text><text xml:space="preserve" x="715.0" y="146.5" class="small" text-anchor="middle">the transaction</text><text xml:space="preserve" x="715.0" y="159.5" class="small" text-anchor="middle">rolls back</text></g>
+<g id="wm" class="el hide"><rect x="260" y="200" width="170" height="60" rx="8" class="box"/><text xml:space="preserve" x="345.0" y="228.5" class="small" text-anchor="middle">4 written</text><text xml:space="preserve" x="345.0" y="241.5" class="small" text-anchor="middle">metrics: 2 failed</text></g>
+<g id="dm" class="el hide"><rect x="445" y="200" width="170" height="60" rx="8" class="box"/><text xml:space="preserve" x="530.0" y="228.5" class="small" text-anchor="middle">2 written, 2 dropped</text><text xml:space="preserve" x="530.0" y="241.5" class="small" text-anchor="middle">metrics: 2 failed</text></g>
+<g id="fm" class="el hide"><rect x="630" y="200" width="170" height="60" rx="8" class="box"/><text xml:space="preserve" x="715.0" y="228.5" class="small" text-anchor="middle">fix data or rule,</text><text xml:space="preserve" x="715.0" y="241.5" class="small" text-anchor="middle">then re-run</text></g>
+<g id="null" class="el hide"><rect x="20" y="290" width="780" height="50" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="410.0" y="320.0" class="small" text-anchor="middle">NULL matters: amount &gt; 0 is NULL (not false) for row 3, and a NULL result counts as a FAILED expectation.</text></g>
+<g id="ev" class="el hide"><rect x="20" y="350" width="780" height="66" rx="8" class="box"/><text xml:space="preserve" x="410.0" y="375.0" class="small" text-anchor="middle">Counts appear in the pipeline UI and the event log</text><text xml:space="preserve" x="410.0" y="388.0" class="small" text-anchor="middle">(event_type = &#x27;flow_progress&#x27;, details:flow_progress.data_quality.expectations).</text><text xml:space="preserve" x="410.0" y="401.0" class="small" text-anchor="middle">Use @dp.expect_all / expect_all_or_drop to apply a dict of rules at once.</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>Four rows arrive.</b> Row 2 has a negative amount and row 3 has a NULL amount.",
+"on": [
+"in"
+],
+"hl": [
+"in"
+]
+},
+{
+"cap": "<b>One rule, three possible actions.</b> The rule is a SQL boolean expression.",
+"on": [
+"rule"
+],
+"hl": [
+"rule"
+]
+},
+{
+"cap": "<b>expect</b> (warn) keeps every row and records how many failed. Use it to watch quality without blocking data.",
+"on": [
+"wo",
+"wm",
+"w"
+],
+"hl": [
+"w",
+"wo"
+]
+},
+{
+"cap": "<b>expect_or_drop</b> writes only the rows that pass and counts the dropped ones.",
+"on": [
+"do",
+"dm",
+"d"
+],
+"hl": [
+"d",
+"do"
+]
+},
+{
+"cap": "<b>expect_or_fail</b> stops the update at the first failing row; nothing from this update is committed for that table.",
+"on": [
+"fo",
+"fm",
+"f"
+],
+"hl": [
+"f",
+"fo"
+]
+},
+{
+"cap": "<b>Watch the NULL.</b> A rule that evaluates to NULL fails the expectation, so row 3 is dropped too. Write <code>amount IS NOT NULL AND amount &gt; 0</code> to be explicit.",
+"on": [
+"null"
+],
+"hl": [
+"null"
+]
+},
+{
+"cap": "<b>Where the numbers go:</b> the pipeline UI and the event log, which you can query for dashboards and alerts.",
+"on": [
+"ev"
+],
+"hl": [
+"ev"
+]
+}
+]});
+</script></body></html>

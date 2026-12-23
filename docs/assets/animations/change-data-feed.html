@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Change Data Feed: reading what changed</title></head><body>
+<div class="anim"><h1>Change Data Feed: reading what changed</h1><div class="sub">insert, update_preimage, update_postimage, delete</div><div class="stage">
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="en" class="el hide"><rect x="20" y="20" width="780" height="36" rx="8" class="box"/><text xml:space="preserve" x="410.0" y="43.0" class="mono small" text-anchor="middle">ALTER TABLE silver.customers SET TBLPROPERTIES (delta.enableChangeDataFeed = true)</text></g>
+<g id="c1" class="el hide"><rect x="20" y="80" width="250" height="46" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text xml:space="preserve" x="145.0" y="108.0" class="mono small" text-anchor="middle">v5: INSERT id 3 (Ana, Pune)</text></g>
+<g id="c2" class="el hide"><rect x="20" y="136" width="250" height="46" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text xml:space="preserve" x="145.0" y="164.0" class="mono small" text-anchor="middle">v6: UPDATE id 1 city → Goa</text></g>
+<g id="c3" class="el hide"><rect x="20" y="192" width="250" height="46" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="145.0" y="220.0" class="mono small" text-anchor="middle">v7: DELETE id 2</text></g>
+<g id="feed" class="el hide"><text x="300" y="84" class="small mut">table_changes(&#x27;silver.customers&#x27;, 5)</text><rect x="300" y="90" width="390" height="22" rx="4" class="purple"/><text x="306" y="105" class="wtxt mono small">id</text><text x="346" y="105" class="wtxt mono small">city</text><text x="416" y="105" class="wtxt mono small">_change_type</text><text x="566" y="105" class="wtxt mono small">_commit_version</text><rect x="300" y="112" width="390" height="22" class="box"/><text x="306" y="127" class="mono small">3</text><text x="346" y="127" class="mono small">Pune</text><text x="416" y="127" class="mono small">insert</text><text x="566" y="127" class="mono small">5</text><rect x="300" y="134" width="390" height="22" class="box"/><text x="306" y="149" class="mono small">1</text><text x="346" y="149" class="mono small">Vizag</text><text x="416" y="149" class="mono small">update_preimage</text><text x="566" y="149" class="mono small">6</text><rect x="300" y="156" width="390" height="22" class="box"/><text x="306" y="171" class="mono small">1</text><text x="346" y="171" class="mono small">Goa</text><text x="416" y="171" class="mono small">update_postimage</text><text x="566" y="171" class="mono small">6</text><rect x="300" y="178" width="390" height="22" class="box"/><text x="306" y="193" class="mono small">2</text><text x="346" y="193" class="mono small">Delhi</text><text x="416" y="193" class="mono small">delete</text><text x="566" y="193" class="mono small">7</text></g>
+<g id="rd" class="el hide"><rect x="20" y="270" width="380" height="70" rx="8" class="box" style="fill:rgba(19,141,144,.2)"/><text xml:space="preserve" x="30" y="303.5" class="mono small">spark.readStream.option(&quot;readChangeFeed&quot;, &quot;true&quot;)</text><text xml:space="preserve" x="30" y="316.5" class="mono small">  .table(&quot;silver.customers&quot;)</text></g>
+<g id="use" class="el hide"><rect x="420" y="270" width="380" height="70" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text xml:space="preserve" x="610.0" y="297.0" class="small" text-anchor="middle">Downstream: apply only the changes to gold, or</text><text xml:space="preserve" x="610.0" y="310.0" class="small" text-anchor="middle">feed AUTO CDC; ignore update_preimage rows</text><text xml:space="preserve" x="610.0" y="323.0" class="small" text-anchor="middle">unless you need the old values</text></g>
+<g id="nb" class="el hide"><rect x="20" y="350" width="780" height="66" rx="8" class="box"/><text xml:space="preserve" x="30" y="375.0" class="small">CDF records changes only from the version it was enabled. Change files follow the table&#x27;s</text><text xml:space="preserve" x="30" y="388.0" class="small">retention, so VACUUM limits how far back you can read.</text><text xml:space="preserve" x="30" y="401.0" class="small">CDF ≠ AUTO CDC: CDF produces changes from a Delta table; AUTO CDC applies a change feed to a target.</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>Turn on the change data feed</b> on the table you want to read changes from.",
+"on": [
+"en"
+],
+"hl": [
+"en"
+]
+},
+{
+"cap": "<b>An insert</b> at version 5 appears as one <code>insert</code> row.",
+"on": [
+"c1",
+"feed"
+],
+"hl": [
+"c1"
+]
+},
+{
+"cap": "<b>An update</b> produces two rows: the old values (<code>update_preimage</code>) and the new ones (<code>update_postimage</code>).",
+"on": [
+"c2"
+],
+"hl": [
+"c2"
+]
+},
+{
+"cap": "<b>A delete</b> produces a <code>delete</code> row with the last values.",
+"on": [
+"c3"
+],
+"hl": [
+"c3",
+"feed"
+]
+},
+{
+"cap": "<b>Read it</b> in batch with <code>table_changes</code> or as a stream with <code>readChangeFeed</code>.",
+"on": [
+"rd"
+],
+"hl": [
+"rd"
+]
+},
+{
+"cap": "<b>Use it</b> to update downstream tables incrementally instead of recomputing everything.",
+"on": [
+"use"
+],
+"hl": [
+"use"
+]
+},
+{
+"cap": "<b>Limits to remember</b>, and the difference between CDF and AUTO CDC.",
+"on": [
+"nb"
+],
+"hl": [
+"nb"
+]
+}
+]});
+</script></body></html>

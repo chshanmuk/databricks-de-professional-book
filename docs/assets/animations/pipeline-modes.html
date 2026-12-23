@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Pipeline run modes: triggered, continuous, development, production</title></head><body>
+<div class="anim"><h1>Pipeline run modes: triggered, continuous, development, production</h1><div class="sub">What each setting does to compute, latency and retries</div><div class="stage">
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="f" class="el hide"><rect x="20" y="40" width="120" height="46" rx="8" class="box"/><text xml:space="preserve" x="80.0" y="61.5" class="small" text-anchor="middle">files in</text><text xml:space="preserve" x="80.0" y="74.5" class="small" text-anchor="middle">volume</text></g>
+<g id="b" class="el hide"><rect x="180" y="40" width="150" height="46" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text xml:space="preserve" x="255.0" y="61.5" class="small" text-anchor="middle">bronze</text><text xml:space="preserve" x="255.0" y="74.5" class="small" text-anchor="middle">streaming table</text></g>
+<g id="s" class="el hide"><rect x="370" y="40" width="150" height="46" rx="8" class="box" style="fill:rgba(19,141,144,.2)"/><text xml:space="preserve" x="445.0" y="61.5" class="small" text-anchor="middle">silver</text><text xml:space="preserve" x="445.0" y="74.5" class="small" text-anchor="middle">streaming table</text></g>
+<g id="g" class="el hide"><rect x="560" y="40" width="150" height="46" rx="8" class="box" style="fill:rgba(255,87,34,.2)"/><text xml:space="preserve" x="635.0" y="61.5" class="small" text-anchor="middle">gold</text><text xml:space="preserve" x="635.0" y="74.5" class="small" text-anchor="middle">materialized view</text></g>
+<g id="a1" class="el"><line x1="142" y1="63" x2="178" y2="63" class="arrow"/></g>
+<g id="a2" class="el"><line x1="332" y1="63" x2="368" y2="63" class="arrow"/></g>
+<g id="a3" class="el"><line x1="522" y1="63" x2="558" y2="63" class="arrow"/></g>
+<g id="trig" class="el hide"><rect x="20" y="120" width="380" height="100" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text xml:space="preserve" x="210.0" y="155.5" class="small" text-anchor="middle">Triggered</text><text xml:space="preserve" x="210.0" y="168.5" class="small" text-anchor="middle">processes everything available, then stops.</text><text xml:space="preserve" x="210.0" y="181.5" class="small" text-anchor="middle">Run it on a schedule (hourly, daily).</text><text xml:space="preserve" x="210.0" y="194.5" class="small" text-anchor="middle">Cheapest; latency = schedule interval.</text></g>
+<g id="cont" class="el hide"><rect x="420" y="120" width="380" height="100" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text xml:space="preserve" x="610.0" y="155.5" class="small" text-anchor="middle">Continuous</text><text xml:space="preserve" x="610.0" y="168.5" class="small" text-anchor="middle">compute stays up and keeps processing.</text><text xml:space="preserve" x="610.0" y="181.5" class="small" text-anchor="middle">Seconds of latency; pay for always-on compute.</text><text xml:space="preserve" x="610.0" y="194.5" class="small" text-anchor="middle">MVs refresh as their sources change.</text></g>
+<g id="dev" class="el hide"><rect x="20" y="240" width="380" height="80" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text xml:space="preserve" x="210.0" y="272.0" class="small" text-anchor="middle">Development mode</text><text xml:space="preserve" x="210.0" y="285.0" class="small" text-anchor="middle">reuses the compute between updates; no automatic</text><text xml:space="preserve" x="210.0" y="298.0" class="small" text-anchor="middle">retries, so errors show fast while you iterate</text></g>
+<g id="prod" class="el hide"><rect x="420" y="240" width="380" height="80" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text xml:space="preserve" x="610.0" y="272.0" class="small" text-anchor="middle">Production mode</text><text xml:space="preserve" x="610.0" y="285.0" class="small" text-anchor="middle">retries recoverable errors, restarts compute on</text><text xml:space="preserve" x="610.0" y="298.0" class="small" text-anchor="middle">failure; use it for scheduled pipelines</text></g>
+<g id="val" class="el hide"><rect x="20" y="340" width="250" height="60" rx="8" class="box"/><text xml:space="preserve" x="145.0" y="368.5" class="small" text-anchor="middle">Validate: checks the graph and</text><text xml:space="preserve" x="145.0" y="381.5" class="small" text-anchor="middle">schemas, processes no data</text></g>
+<g id="fr" class="el hide"><rect x="290" y="340" width="510" height="60" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="545.0" y="368.5" class="small" text-anchor="middle">Full refresh: clears the table and its checkpoints and reprocesses ALL</text><text xml:space="preserve" x="545.0" y="381.5" class="small" text-anchor="middle">source data. If old source files were deleted, those rows are gone.</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>A pipeline is a graph of datasets.</b> You declare tables; the pipeline works out the order and the incremental processing.",
+"on": [
+"f",
+"b",
+"s",
+"g"
+],
+"hl": [
+"b",
+"s",
+"g"
+]
+},
+{
+"cap": "<b>Triggered</b> runs an <i>update</i> that processes all new data, then shuts compute down. Schedule it with a job.",
+"on": [
+"trig"
+],
+"hl": [
+"trig"
+]
+},
+{
+"cap": "<b>Continuous</b> keeps compute running and processes data as it arrives. Use it only when the business needs low latency.",
+"on": [
+"cont"
+],
+"hl": [
+"cont"
+]
+},
+{
+"cap": "<b>Development mode</b> keeps compute warm and turns off retries, so you see your mistakes quickly.",
+"on": [
+"dev"
+],
+"hl": [
+"dev"
+]
+},
+{
+"cap": "<b>Production mode</b> retries recoverable errors and restarts compute. Pair production mode with a triggered schedule for most batch work.",
+"on": [
+"prod"
+],
+"hl": [
+"prod"
+]
+},
+{
+"cap": "<b>Validate</b> catches bad references and schema problems without processing data. Use it in CI.",
+"on": [
+"val"
+],
+"hl": [
+"val"
+]
+},
+{
+"cap": "<b>Full refresh</b> is the dangerous button: streaming tables replay from the start of the source. If retention deleted old files or Kafka offsets, that history is lost.",
+"on": [
+"fr"
+],
+"hl": [
+"fr"
+]
+}
+]});
+</script></body></html>

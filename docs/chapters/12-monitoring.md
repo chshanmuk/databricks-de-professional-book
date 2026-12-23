@@ -118,6 +118,9 @@ GROUP BY job_id ORDER BY success_rate;
     - "Who dropped the table?" → `access.audit`, not `DESCRIBE HISTORY`: history shows table versions, and once a table is dropped you can't query it.
     - Serverless chargeback by team → **budget policies** → `custom_tags` in `billing.usage`.
 
+<iframe class="anim-frame" src="../../assets/animations/system-tables-cost.html" loading="lazy" title="Animation: Cost per job from system tables"></iframe>
+<div class="anim-print-note">Animation (online version): Billing usage joined to list prices and job names to get cost per job.</div>
+
 ---
 
 ## 12.2 Monitoring with the REST API, CLI and SDK
@@ -274,6 +277,9 @@ Alerts on the profile or drift metric tables turn profiling into notifications.
     - *"Stop the publish task when the quality check fails."* → an **alert task** in the job and branching on its result (or an If/else on a task value).
     - *"Warn when the marketing team's serverless spend spikes."* → an alert on `billing.usage` filtered by budget-policy `custom_tags`.
 
+<iframe class="anim-frame" src="../../assets/animations/sql-alert.html" loading="lazy" title="Animation: An SQL alert's life cycle"></iframe>
+<div class="anim-print-note">Animation (online version): An alert moving from OK to TRIGGERED, notifying, and returning to OK.</div>
+
 ---
 
 ## 12.5 Monitoring jobs in the UI and API
@@ -309,6 +315,76 @@ For history beyond what the UI shows, or across many jobs, use **`system.lakeflo
 2. Publish a pipeline's event log to a UC table. Write the expectation-metrics query, then build an alert on it with a notification destination.
 3. With the SDK, write a 20-line script that prints every job whose last three runs weren't all successful.
 4. Add an alert task to a job and make a downstream task depend on its outcome.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 12.1: A job&#x27;s cost doubled this week" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+Finance asks why the `orders_etl` job cost twice as much this week. Nobody changed its code. Find the cause with system tables.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>what the queries below return</strong></p>
+<table><thead><tr><th>usage_date</th><th>runs</th><th>dbus</th></tr></thead><tbody>
+<tr><td>Dec 14</td><td>1</td><td>40</td></tr>
+<tr><td>Dec 15</td><td>1</td><td>42</td></tr>
+<tr class="row-chg"><td>Dec 16</td><td>2</td><td>81</td></tr>
+<tr class="row-chg"><td>Dec 17</td><td>2</td><td>83</td></tr>
+<tr class="row-chg"><td>Dec 18</td><td>3</td><td>118</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+-- 1. DBUs per day for the job
+SELECT usage_date,
+       count(DISTINCT usage_metadata.job_run_id) AS runs,
+       sum(usage_quantity) AS dbus
+FROM system.billing.usage
+WHERE usage_metadata.job_id = '123456'
+  AND usage_date >= current_date() - 10
+GROUP BY usage_date ORDER BY usage_date;
+
+-- 2. How was each run started?
+SELECT run_id, trigger_type, result_state, period_start_time
+FROM system.lakeflow.job_run_timeline
+WHERE job_id = '123456' AND period_start_time >= current_date() - 10
+ORDER BY period_start_time;
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. Query 1 shows cost per run is steady (about 40 DBUs). The number of **runs** went up, not the cost of each.
+2. Query 2 shows the extra runs have `trigger_type = FILE_ARRIVAL`. Before Dec 16 every run was `PERIODIC` (the schedule).
+3. `system.access.audit` filtered on `service_name = 'jobs'` and `action_name = 'update'` shows who added a file arrival trigger on Dec 16. The partner now drops files several times a day.
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+The job runs more often, not more expensively. Fix it by deciding what the business needs: keep only the schedule, or keep file arrival with a minimum time between triggers, or make the job cheaper per run (serverless, incremental reads). For ongoing control, an **SQL alert** on query 1 fires when daily DBUs go above a threshold.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Show cost in money, not DBUs."* → join `billing.list_prices` on `sku_name` and the time range. *"Find which **team** spends most on serverless"* → budget policy tags in `custom_tags`. *"Who changed the job?"* → `access.audit`.
+
+</div>
+
+</div>
 
 ---
 

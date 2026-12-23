@@ -158,6 +158,11 @@ Facts that get tested:
 !!! danger "Exam trap"
     *"Hundreds of tables across a catalog contain email columns, and new tables appear weekly. Mask emails for everyone but support with the least ongoing effort."* → **governed tag + ABAC policy at catalog level**. Per-table masks or views don't cover new tables automatically.
 
+<a id="masks-viewer"></a>
+
+<iframe class="anim-frame play" src="../../assets/animations/masks-viewer.html" loading="lazy" title="Interactive: Row filters and column masks: who sees what"></iframe>
+<div class="anim-print-note">Interactive playground (online version): An interactive table showing what three users see with a row filter and a column mask switched on or off.</div>
+
 ---
 
 ## 15.3 Anonymization and pseudonymization
@@ -279,6 +284,9 @@ VACUUM silver.customers;            -- deletes files older than delta.deletedFil
 !!! danger "Exam trap"
     *"After deleting a customer's rows, an auditor can still query them with `VERSION AS OF`."* → the fix is **VACUUM** (after REORG PURGE if deletion vectors are on), not another DELETE. And *"a downstream streaming table now fails after the delete"* → the stream source saw a non-append commit: use `skipChangeCommits` (and delete downstream too) or read the change feed.
 
+<iframe class="anim-frame" src="../../assets/animations/erasure.html" loading="lazy" title="Animation: Right to erasure on Delta tables"></iframe>
+<div class="anim-print-note">Animation (online version): Finding a customer's data, deleting it, purging deletion vectors, vacuuming, and handling streaming readers.</div>
+
 ---
 
 ## 15.6 Lab
@@ -287,6 +295,80 @@ VACUUM silver.customers;            -- deletes files older than delta.deletedFil
 2. Create a governed tag `pii`, tag two columns in two tables, and attach one ABAC mask policy at schema level. Create a third table with a tagged column and confirm it's masked with no extra work.
 3. Pseudonymize emails with `sha2` + a pepper from a secret scope; show the same email gives the same token in two tables.
 4. Delete a customer, check `VERSION AS OF` still shows them, then `REORG … APPLY (PURGE)` and `VACUUM … RETAIN 0 HOURS` on a test table (with the safety check disabled **only** in your sandbox) and check again.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 15.1: Region analysts see their rows; only support sees emails" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+The `main.crm.customers` table holds every region. Analysts in `sales_south` must see only south rows. Everyone except the `pii_readers` group must see masked emails. The rule must work in SQL warehouses, notebooks and BI tools, without creating per-team views.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>main.crm.customers</strong></p>
+<table><thead><tr><th>id</th><th>name</th><th>region</th><th>email</th></tr></thead><tbody>
+<tr><td>1</td><td>Ana</td><td>south</td><td>ana@mail.com</td></tr>
+<tr><td>2</td><td>Ravi</td><td>north</td><td>ravi@mail.com</td></tr>
+<tr><td>3</td><td>Meera</td><td>south</td><td>meera@mail.com</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+CREATE FUNCTION main.sec.region_filter(region STRING)
+RETURN is_account_group_member('admins')
+    OR is_account_group_member(concat('sales_', region));
+
+CREATE FUNCTION main.sec.email_mask(email STRING)
+RETURN CASE WHEN is_account_group_member('pii_readers') THEN email
+            ELSE concat('***@', split(email, '@')[1]) END;
+
+ALTER TABLE main.crm.customers SET ROW FILTER main.sec.region_filter ON (region);
+ALTER TABLE main.crm.customers ALTER COLUMN email SET MASK main.sec.email_mask;
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+A south analyst (`priya`, group `sales_south`) runs `SELECT * FROM main.crm.customers`:
+
+1. For each row, the filter function runs **as the querying user**. Row 2 (north) returns false and is removed.
+2. For each remaining row, the mask function replaces the email, because `priya` isn't in `pii_readers`.
+
+<p class="sc-cap"><strong>what priya sees</strong></p>
+<table><thead><tr><th>id</th><th>name</th><th>region</th><th>email</th></tr></thead><tbody>
+<tr class="row-chg"><td>1</td><td>Ana</td><td>south</td><td>***@mail.com</td></tr>
+<tr class="row-gone"><td>2</td><td>Ravi</td><td>north</td><td></td></tr>
+<tr class="row-chg"><td>3</td><td>Meera</td><td>south</td><td>***@mail.com</td></tr>
+</tbody></table>
+
+Switch users and policies in the [row filter and mask viewer](#masks-viewer).
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+One table, one set of rules, enforced everywhere the table is read. To protect many tables at once (every column tagged `pii`), define an **ABAC policy** on a catalog or schema that applies the mask by tag, so new tables are covered automatically.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Use `current_user() = 'priya@corp.com'` in the filter"* → works, but doesn't scale; group membership does. *"Make a dynamic view instead"* → also valid, but users can still query the base table unless you revoke access to it; filters and masks protect the table itself.
+
+</div>
+
+</div>
 
 ---
 

@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="pg.css"><title>Window function playground</title></head><body>
+<div class="pg">
+<h1>Window function playground</h1>
+<div class="sub">Pick a function and a frame, then click any row to see which rows its frame covers.</div>
+<div class="card">
+ <label>function <select id="fn">
+  <option value="sum">SUM(amount)</option><option value="avg">AVG(amount)</option><option value="rn">ROW_NUMBER()</option>
+  <option value="rank">RANK()</option><option value="drank">DENSE_RANK()</option><option value="lag">LAG(amount, 1)</option><option value="lead">LEAD(amount, 1)</option></select></label>
+ <label>PARTITION BY store <input type="checkbox" id="part" checked></label>
+ <label>frame <select id="fr">
+  <option value="default">(none) — default</option>
+  <option value="rows_unb">ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</option>
+  <option value="rows_2">ROWS BETWEEN 2 PRECEDING AND CURRENT ROW</option>
+  <option value="rows_c1">ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING</option>
+  <option value="all">ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING</option></select></label>
+ <pre id="sql"></pre>
+</div>
+<div class="row" style="margin-top:10px">
+<div class="card"><table><thead><tr><th>store</th><th>day</th><th>amount</th><th id="rh">result</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+<div class="note" id="note"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const data=[["S1",1,100],["S1",2,50],["S1",2,30],["S1",3,80],["S1",4,40],["S2",1,70],["S2",2,70],["S2",3,20]];
+let sel=3;
+const isAgg=f=>f==="sum"||f==="avg", isRank=f=>["rn","rank","drank"].includes(f);
+function frameOf(i,rows,fn,fr){ // returns indexes within rows (sorted partition)
+ const p=rows.indexOf(i), n=rows.length;
+ if(!isAgg(fn)) return fn==="lag"?(p>0?[rows[p-1]]:[]):fn==="lead"?(p<n-1?[rows[p+1]]:[]):rows.slice(0,p+1);
+ if(fr==="default"){ // RANGE UNBOUNDED PRECEDING AND CURRENT ROW: includes peers (same day)
+  const d=data[i][1]; return rows.filter(j=>data[j][1]<=d);}
+ if(fr==="rows_unb") return rows.slice(0,p+1);
+ if(fr==="rows_2") return rows.slice(Math.max(0,p-2),p+1);
+ if(fr==="rows_c1") return rows.slice(Math.max(0,p-1),p+2);
+ return rows.slice();
+}
+function compute(){
+ const fn=$("fn").value,fr=$("fr").value,part=$("part").checked;
+ const parts={};data.forEach((r,i)=>{const k=part?r[0]:"*";(parts[k]=parts[k]||[]).push(i)});
+ Object.values(parts).forEach(a=>a.sort((x,y)=>data[x][1]-data[y][1]||x-y));
+ const res=[],frames=[];
+ data.forEach((r,i)=>{const rows=parts[part?r[0]:"*"];const f=frameOf(i,rows,fn,fr);frames[i]=f;const p=rows.indexOf(i);
+  if(fn==="sum")res[i]=f.reduce((s,j)=>s+data[j][2],0);
+  else if(fn==="avg")res[i]=(f.reduce((s,j)=>s+data[j][2],0)/f.length).toFixed(1);
+  else if(fn==="rn")res[i]=p+1;
+  else if(fn==="rank")res[i]=rows.filter(j=>data[j][1]<r[1]).length+1;
+  else if(fn==="drank")res[i]=new Set(rows.filter(j=>data[j][1]<r[1]).map(j=>data[j][1])).size+1;
+  else res[i]=f.length?data[f[0]][2]:"NULL";});
+ return {res,frames,parts,fn,fr,part};
+}
+function render(){
+ const {res,frames,fn,fr,part}=compute();
+ const frSql={default:"",rows_unb:"\n    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW",rows_2:"\n    ROWS BETWEEN 2 PRECEDING AND CURRENT ROW",rows_c1:"\n    ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING",all:"\n    ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING"}[fr];
+ const fnSql=$("fn").selectedOptions[0].text;
+ $("sql").textContent=`SELECT store, day, amount,\n  ${fnSql} OVER (${part?"PARTITION BY store ":""}ORDER BY day${isAgg(fn)?frSql:""}) AS result\nFROM sales`;
+ $("fr").disabled=!isAgg(fn);
+ const inF=new Set(frames[sel]);
+ $("tb").innerHTML=data.map((r,i)=>`<tr class="click ${i===sel?'cur':inF.has(i)?'inf':''}" data-i="${i}"><td>${r[0]}</td><td class="num">${r[1]}</td><td class="num">${r[2]}</td><td class="num">${res[i]}</td></tr>`).join("");
+ document.querySelectorAll("#tb tr").forEach(t=>t.onclick=()=>{sel=+t.dataset.i;render()});
+ let msg=`<b>Selected row:</b> ${data[sel][0]}, day ${data[sel][1]}, amount ${data[sel][2]}. Blue rows are what the function looks at for it. `;
+ if(isAgg(fn)&&fr==="default") msg+="With ORDER BY and no frame, Spark uses <b>RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</b>. RANGE includes every row with the same day (peers), so the two S1 rows on day 2 get the same running total. Click one of them to see it.";
+ else if(isAgg(fn)&&fr==="rows_unb") msg+="<b>ROWS</b> counts physical rows, so the two day-2 rows get different running totals; which comes first is not guaranteed when days tie.";
+ else if(isAgg(fn)&&fr==="rows_2") msg+="A <b>moving window</b> of the current row and the two before it, e.g. a 3-day moving sum.";
+ else if(isAgg(fn)&&fr==="rows_c1") msg+="A <b>centred window</b>: one row before, the row itself, one row after.";
+ else if(isAgg(fn)) msg+="The <b>whole partition</b>: every row gets the partition total, like a GROUP BY result joined back.";
+ else if(fn==="rn") msg+="<b>ROW_NUMBER</b> gives ties different numbers (arbitrary order between them). Use it for dedup: keep row_number = 1.";
+ else if(fn==="rank") msg+="<b>RANK</b> gives ties the same number and then skips: 1, 2, 2, 4.";
+ else if(fn==="drank") msg+="<b>DENSE_RANK</b> gives ties the same number without gaps: 1, 2, 2, 3.";
+ else msg+=`<b>${fn.toUpperCase()}</b> reads one row ${fn==="lag"?"before":"after"} in the ordered partition; at the edge it returns NULL (or a default you pass as the third argument). Frames don't apply to it.`;
+ if(!part) msg+=" Without PARTITION BY, all stores form one window, so S2 rows mix with S1.";
+ $("note").innerHTML=msg;
+}
+["fn","fr","part"].forEach(id=>$(id).onchange=render);
+render();
+</script></body></html>

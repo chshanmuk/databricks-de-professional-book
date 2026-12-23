@@ -1,0 +1,32 @@
+/* Interactive playgrounds — Chadaram Shanmuk's Databricks DE Professional book */
+@import url("engine.css");
+html,body{height:auto}
+.pg{padding:10px 14px 16px}
+.pg h1{font-size:15px;margin:0 0 2px}
+.pg .sub{font-size:12px;color:var(--mut);margin-bottom:8px}
+.pg .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.pg .card{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 10px;flex:1;min-width:250px}
+.pg .card h2{font-size:12.5px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.pg label{font-size:12.5px;margin-right:6px;white-space:nowrap}
+.pg select,.pg input{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
+.pg input[type=number]{width:64px}
+.pg button{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:6px;padding:4px 10px;cursor:pointer;margin:2px 2px 2px 0}
+.pg button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.pg table{border-collapse:collapse;width:100%;font-size:12.5px}
+.pg th,.pg td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left;white-space:nowrap}
+.pg th{font-size:11.5px;color:var(--mut);font-weight:600}
+.pg td.num{text-align:right;font-variant-numeric:tabular-nums}
+.pg tr.new td{background:rgba(46,139,87,.18)}
+.pg tr.chg td{background:rgba(232,163,23,.20)}
+.pg tr.gone td{text-decoration:line-through;color:var(--mut)}
+.pg tr.cur td{background:var(--hl);font-weight:600}
+.pg tr.inf td{background:rgba(51,102,204,.15)}
+.pg tr.out td{color:var(--mut);opacity:.55}
+.pg tr.click{cursor:pointer}
+.pg code,.pg pre{font-family:Consolas,Menlo,monospace;font-size:12px}
+.pg pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0 0;white-space:pre-wrap}
+.pg .note{font-size:12.5px;border-left:4px solid var(--acc);background:var(--box);border-radius:6px;padding:6px 10px;margin-top:10px}
+.pg .note b{color:var(--acc)}
+.pg .tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:8px;background:var(--line);margin-left:4px}
+.pg .masked{color:var(--mut);font-style:italic}
+.pg .log{max-height:150px;overflow:auto}

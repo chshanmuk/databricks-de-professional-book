@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="pg.css"><title>AUTO CDC playground: SCD Type 1 vs Type 2</title></head><body>
+<div class="pg">
+<h1>AUTO CDC playground: SCD Type 1 vs Type 2</h1>
+<div class="sub">Send change events, including late and out-of-order ones, and watch both targets update.</div>
+<div class="row">
+ <div class="card" style="flex:1.3">
+  <h2>Send a change event</h2>
+  <label>id <select id="cid"><option>1</option><option>2</option><option>3</option></select></label>
+  <label>city <select id="city"><option>Vizag</option><option>Hyderabad</option><option>Pune</option><option>Goa</option><option>Chennai</option></select></label>
+  <label>op <select id="op"><option>UPSERT</option><option>DELETE</option></select></label>
+  <label>seq <input id="seq" type="number" value="4"></label>
+  <div style="margin-top:6px"><button class="go" id="send">Send event</button>
+  <button id="late">Example: late event</button><button id="dup">Example: no real change</button><button id="reset">Start over</button></div>
+  <pre id="code"></pre>
+ </div>
+ <div class="card">
+  <h2>Change feed (bronze.customers_cdc)</h2>
+  <div class="log"><table><thead><tr><th>seq</th><th>id</th><th>city</th><th>op</th></tr></thead><tbody id="feed"></tbody></table></div>
+ </div>
+</div>
+<div class="row" style="margin-top:10px">
+ <div class="card"><h2>Target with stored_as_scd_type = 1</h2>
+  <table><thead><tr><th>id</th><th>city</th></tr></thead><tbody id="t1"></tbody></table></div>
+ <div class="card" style="flex:1.4"><h2>Target with stored_as_scd_type = 2</h2>
+  <table><thead><tr><th>id</th><th>city</th><th>__START_AT</th><th>__END_AT</th></tr></thead><tbody id="t2"></tbody></table></div>
+</div>
+<div class="note" id="note"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let feed,lastIds;
+function init(){feed=[{seq:1,id:1,city:"Vizag",op:"UPSERT"},{seq:2,id:2,city:"Pune",op:"UPSERT"},{seq:3,id:1,city:"Hyderabad",op:"UPSERT"}];
+ lastIds=null;$("seq").value=4;render("<b>Start:</b> three events are in the feed. Customer 1 moved from Vizag to Hyderabad at seq 3, so SCD2 keeps both rows and SCD1 keeps only the latest.");}
+function build(){
+ const byId={};feed.forEach(e=>{(byId[e.id]=byId[e.id]||[]).push(e)});
+ const t1=[],t2=[];
+ Object.keys(byId).sort().forEach(id=>{
+  const ev=byId[id].slice().sort((a,b)=>a.seq-b.seq);
+  // SCD1: latest event by sequence wins
+  const last=ev[ev.length-1]; if(last.op==="UPSERT") t1.push({id:+id,city:last.city,seq:last.seq});
+  // SCD2: a new version only when the tracked value changes; DELETE closes the open version
+  let open=null;
+  ev.forEach(e=>{
+   if(e.op==="DELETE"){ if(open){open.end=e.seq;open=null;} return;}
+   if(open && open.city===e.city) return;
+   if(open) open.end=e.seq;
+   open={id:+id,city:e.city,start:e.seq,end:null}; t2.push(open);});
+ });
+ return {t1,t2};
+}
+function render(msg,touched){
+ $("feed").innerHTML=feed.map(e=>`<tr class="${touched&&e===touched?'new':''}"><td class="num">${e.seq}</td><td>${e.id}</td><td>${e.op==="DELETE"?"":e.city}</td><td>${e.op}</td></tr>`).join("");
+ const {t1,t2}=build();
+ const prev=lastIds||{t1:{},t2:{}};const now={t1:{},t2:{}};
+ $("t1").innerHTML=t1.map(r=>{const k=r.id;now.t1[k]=r.city;const c=prev.t1[k]===undefined&&lastIds?'new':(prev.t1[k]!==r.city&&lastIds?'chg':'');return `<tr class="${c}"><td>${r.id}</td><td>${r.city}</td></tr>`}).join("")||'<tr><td colspan=2 class="masked">empty</td></tr>';
+ $("t2").innerHTML=t2.map(r=>{const k=r.id+"|"+r.start;const sig=r.city+"|"+r.end;now.t2[k]=sig;const c=prev.t2[k]===undefined&&lastIds?'new':(prev.t2[k]!==sig&&lastIds?'chg':'');return `<tr class="${c}"><td>${r.id}</td><td>${r.city}</td><td class="num">${r.start}</td><td class="num">${r.end===null?'<span class="tag">open</span>':r.end}</td></tr>`}).join("");
+ lastIds=now;$("note").innerHTML=msg;
+ $("code").textContent=`dp.create_auto_cdc_flow(
+  target = "silver.customers",
+  source = "customers_cdc",
+  keys = ["id"],
+  sequence_by = "seq",
+  apply_as_deletes = "op = 'DELETE'",
+  stored_as_scd_type = 2)   # or 1`;
+}
+function send(e){
+ if(feed.some(f=>f.seq===e.seq&&f.id===e.id)){render("<b>Duplicate sequence</b> for this key. Use a new seq value: the sequence column must order every change of a key uniquely.");return;}
+ const maxSeq=Math.max(0,...feed.filter(f=>f.id===e.id).map(f=>f.seq));
+ feed.push(e);
+ let msg;
+ if(e.op==="DELETE") msg=`<b>Delete of id ${e.id} at seq ${e.seq}.</b> SCD1 removes the row (because of apply_as_deletes). SCD2 keeps the history and closes the open row by setting __END_AT.`;
+ else if(e.seq<maxSeq) msg=`<b>Out-of-order event.</b> seq ${e.seq} is older than the newest change for id ${e.id} (seq ${maxSeq}). SCD1 ignores it because a newer value already won. SCD2 slots it into history at the right place and adjusts the neighbouring __END_AT.`;
+ else msg=`<b>Change for id ${e.id} at seq ${e.seq}.</b> SCD1 overwrites the row. SCD2 closes the open row (__END_AT = ${e.seq}) and adds a new open row, unless the city didn't actually change.`;
+ render(msg,e); $("seq").value=Math.max(...feed.map(f=>f.seq))+1;
+}
+$("send").onclick=()=>send({seq:+$("seq").value,id:+$("cid").value,city:$("city").value,op:$("op").value});
+$("late").onclick=()=>{const s=Math.max(...feed.map(f=>f.seq));if(!feed.some(f=>f.id===1&&f.seq===2.5))send({seq:2.5,id:1,city:"Chennai",op:"UPSERT"});else render("Already sent. Press Start over to try again.");};
+$("dup").onclick=()=>{const s=Math.max(...feed.map(f=>f.seq))+1;const cur=build().t1.find(r=>r.id===2);send({seq:s,id:2,city:cur?cur.city:"Pune",op:"UPSERT"});$("note").innerHTML+=" <b>Here the city is the same as before</b>, so SCD2 adds no new version (unless you track other columns that changed).";};
+$("reset").onclick=init;
+init();
+</script></body></html>

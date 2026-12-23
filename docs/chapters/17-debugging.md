@@ -55,6 +55,9 @@ flowchart TD
 
 To find the code that caused a slow or failing stage: SQL/DataFrame tab → the query → its plan nodes link to the stages; the stage page shows the call site.
 
+<iframe class="anim-frame" src="../../assets/animations/oom-diagnosis.html" loading="lazy" title="Animation: Diagnosing a failed run"></iframe>
+<div class="anim-print-note">Animation (online version): An out-of-memory failure traced through the stages tab, task metrics and the query plan to a skewed join key.</div>
+
 ---
 
 ## 17.3 Cluster logs and the event log
@@ -175,6 +178,70 @@ w.jobs.repair_run(run_id=123456789,
 2. Configure cluster log delivery to a volume, run a job on a job cluster, and find its driver log after the cluster terminates.
 3. Query `system.lakeflow.job_task_run_timeline` for your failed runs.
 4. Cause an executor OOM on purpose (huge `collect_list` on one key) and identify it in the Spark UI executors tab and event log.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 17.1: Repairing a failed run with a corrected parameter" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+The `month_end` job has three tasks: `extract` → `transform` → `publish`. Last night `transform` failed because the job parameter `fx_date` was set to `2026-11-31`, which doesn't exist. `extract` took two hours and succeeded. Finish the run without repeating `extract`.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<table><thead><tr><th>task</th><th>status</th><th>duration</th></tr></thead><tbody>
+<tr><td>extract</td><td>Succeeded</td><td>2 h 04 min</td></tr>
+<tr class="row-gone"><td>transform</td><td>Failed: invalid date &#x27;2026-11-31&#x27;</td><td>1 min</td></tr>
+<tr class="row-gone"><td>publish</td><td>Upstream failed</td><td>-</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```bash
+databricks jobs repair-run 987654321 --json '{
+  "rerun_all_failed_tasks": true,
+  "job_parameters": {"fx_date": "2026-11-30"}
+}'
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. The run page shows the error in `transform`'s output. The cause is the parameter, not the code or the data, so a plain retry would fail again.
+2. **Repair run** with `rerun_all_failed_tasks` reruns `transform` and everything downstream of it that didn't succeed (`publish`). `extract` keeps its earlier success.
+3. The repair passes the corrected `fx_date`, which overrides the value from the original run.
+4. The original run and the repair share one run ID; the run page shows each repair attempt in its history.
+
+<table><thead><tr><th>task</th><th>after repair</th></tr></thead><tbody>
+<tr><td>extract</td><td>Succeeded (original run)</td></tr>
+<tr class="row-new"><td>transform</td><td>Succeeded (repair 1)</td></tr>
+<tr class="row-new"><td>publish</td><td>Succeeded (repair 1)</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Month-end finished in minutes instead of another two hours. If the failure had been in the code, you'd fix and deploy the code first, then repair. A repair runs the job's current definition for the tasks it reruns.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Run now with different parameters"* → starts a **new** run from the beginning, including the two-hour extract. *"Where do you find why a task failed?"* → the task run's output and logs; for Spark errors, the Spark UI linked from it.
+
+</div>
+
+</div>
 
 ---
 

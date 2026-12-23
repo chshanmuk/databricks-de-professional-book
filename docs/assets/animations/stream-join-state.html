@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Stream-stream joins: what state is kept and when it is dropped</title></head><body>
+<div class="anim"><h1>Stream-stream joins: what state is kept and when it is dropped</h1><div class="sub">Watermarks and a time bound keep state finite</div><div class="stage">
+<svg viewBox="0 0 820 430" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="si" class="el hide"><rect x="20" y="30" width="220" height="44" rx="8" class="blue"/><text xml:space="preserve" x="130.0" y="57.0" class="wtxt" text-anchor="middle">impressions stream</text></g>
+<g id="sc" class="el hide"><rect x="20" y="230" width="220" height="44" rx="8" class="purple"/><text xml:space="preserve" x="130.0" y="257.0" class="wtxt" text-anchor="middle">clicks stream</text></g>
+<g id="st" class="el hide"><rect x="290" y="30" width="250" height="250" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text x="415.0" y="44" class="small mut" text-anchor="middle">state store (impressions kept)</text></g>
+<g id="ia" class="el hide"><rect x="310" y="60" width="210" height="34" rx="8" class="box"/><text xml:space="preserve" x="415.0" y="82.0" class="mono small" text-anchor="middle">ad A  shown 10:00</text></g>
+<g id="ib" class="el hide"><rect x="310" y="104" width="210" height="34" rx="8" class="box"/><text xml:space="preserve" x="415.0" y="126.0" class="mono small" text-anchor="middle">ad B  shown 10:05</text></g>
+<g id="ic" class="el hide"><rect x="310" y="148" width="210" height="34" rx="8" class="box"/><text xml:space="preserve" x="415.0" y="170.0" class="mono small" text-anchor="middle">ad C  shown 11:30</text></g>
+<g id="ca" class="el hide"><rect x="20" y="290" width="220" height="34" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text xml:space="preserve" x="130.0" y="312.0" class="mono small" text-anchor="middle">click ad A at 10:20</text></g>
+<g id="j" class="el hide"><line x1="242" y1="300" x2="330" y2="80" class="arrow"/><text x="286.0" y="185.0" class="small mut" text-anchor="middle">match</text></g>
+<g id="out" class="el hide"><rect x="580" y="30" width="220" height="120" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text x="690.0" y="44" class="small mut" text-anchor="middle">output</text></g>
+<g id="o1" class="el hide"><text xml:space="preserve" x="592" y="70" class="mono small">A  10:00  clicked 10:20</text></g>
+<g id="o2" class="el hide"><text xml:space="preserve" x="592" y="100" class="mono small">B  10:05  (no click) NULL</text></g>
+<text id="wm" x="290" y="310" class="el mono">watermark: none</text>
+<g id="cond" class="el hide"><rect x="20" y="350" width="780" height="64" rx="8" class="box"/><text xml:space="preserve" x="30" y="374.0" class="mono small">impressions.withWatermark(&quot;shown&quot;, &quot;10 minutes&quot;)</text><text xml:space="preserve" x="30" y="387.0" class="mono small">.join(clicks.withWatermark(&quot;clicked&quot;, &quot;20 minutes&quot;),</text><text xml:space="preserve" x="30" y="400.0" class="mono small">  expr(&quot;ad = c_ad AND clicked BETWEEN shown AND shown + INTERVAL 1 HOUR&quot;), &quot;leftOuter&quot;)</text></g>
+<g id="grow" class="el hide"><rect x="580" y="170" width="220" height="110" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="690.0" y="204.0" class="small" text-anchor="middle">No watermark and no</text><text xml:space="preserve" x="690.0" y="217.0" class="small" text-anchor="middle">time bound: every</text><text xml:space="preserve" x="690.0" y="230.0" class="small" text-anchor="middle">impression stays in</text><text xml:space="preserve" x="690.0" y="243.0" class="small" text-anchor="middle">state forever →</text><text xml:space="preserve" x="690.0" y="256.0" class="small" text-anchor="middle">state grows without limit</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>Two streams.</b> We want each impression joined with a click on the same ad within one hour.",
+"on": [
+"si",
+"sc"
+],
+"hl": [
+"si",
+"sc"
+]
+},
+{
+"cap": "<b>Impressions arrive first.</b> Nothing can match yet, so Spark keeps them in the <b>state store</b>.",
+"on": [
+"st",
+"ia",
+"ib"
+],
+"hl": [
+"ia",
+"ib"
+]
+},
+{
+"cap": "<b>A click for ad A arrives.</b> It matches the buffered impression and a joined row is emitted. A stays in state, because more clicks could still match.",
+"on": [
+"ca",
+"j",
+"out",
+"o1"
+],
+"hl": [
+"ca",
+"o1"
+]
+},
+{
+"cap": "<b>The danger:</b> without a watermark and a time bound in the join condition, Spark can never prove an impression is finished, so state grows forever.",
+"on": [
+"grow"
+],
+"hl": [
+"grow"
+]
+},
+{
+"cap": "<b>Watermarks plus a time-range condition</b> let Spark compute when a row can no longer match and drop it from state.",
+"on": [
+"cond"
+],
+"off": [
+"grow"
+],
+"hl": [
+"cond"
+]
+},
+{
+"cap": "Event time moves on and the watermark passes 11:05 + the allowed delay. A's and B's one-hour windows are over, so they leave state. C (11:30) stays.",
+"text": {
+"wm": "watermark: 11:20"
+},
+"dim": [
+"ia",
+"ib"
+],
+"hl": [
+"ic"
+],
+"on": [
+"ic"
+]
+},
+{
+"cap": "<b>Left outer join:</b> B never got a click, so its row with NULL is emitted only <i>after</i> the watermark proves no click can still come. Outer results are delayed by design.",
+"on": [
+"o2"
+],
+"off": [
+"ia",
+"ib"
+],
+"hl": [
+"o2"
+]
+}
+]});
+</script></body></html>

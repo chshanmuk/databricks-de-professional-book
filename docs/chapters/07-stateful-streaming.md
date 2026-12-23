@@ -150,6 +150,9 @@ joined = imps.join(clicks, F.expr("""
 
 `dropDuplicatesWithinWatermark` is the usual answer for *"the same event can be replayed with slightly different timestamps within an hour"*. The event-time column doesn't need to be part of the key.
 
+<iframe class="anim-frame tall" src="../../assets/animations/stream-join-state.html" loading="lazy" title="Animation: A stream-stream join and its state"></iframe>
+<div class="anim-print-note">Animation (online version): Impressions and clicks buffered in the state store, matched within a time bound, and evicted by the watermark.</div>
+
 ---
 
 ## 7.6 `foreachBatch`: the escape hatch
@@ -234,6 +237,9 @@ spark.conf.set("spark.sql.streaming.stateStore.rocksdb.changelogCheckpointing.en
 
 For logic that windows and joins can't express (sessionisation with custom rules, alerts after N failures, per-device timeouts), use **`transformWithState`** (Python: `transformWithStateInPandas`). It replaces the older `mapGroupsWithState` / `applyInPandasWithState`. You write a `StatefulProcessor` with typed state variables (`ValueState`, `ListState`, `MapState`), **TTL** for automatic expiry, and **timers** for timeouts.
 
+<iframe class="anim-frame" src="../../assets/animations/checkpoint-restart.html" loading="lazy" title="Animation: What a checkpoint does after a crash"></iframe>
+<div class="anim-print-note">Animation (online version): Offsets, commits and state written per batch, a crash mid-batch, and an exactly-once restart into a Delta sink.</div>
+
 ---
 
 ## 7.8 Monitoring a stream
@@ -265,6 +271,77 @@ For logic that windows and joins can't express (sessionisation with custom rules
 3. Read `query.lastProgress["eventTime"]["watermark"]` after each batch and match it to the rule `max − delay`.
 4. Change the grouping key and restart with the same checkpoint. Read the error, then restart with a new checkpoint.
 5. Use `format("statestore")` to inspect the state rows.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 7.1: Duplicate payment events from a retrying producer" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+A payments service sends events to Kafka. When it times out, it resends the same `payment_id`, sometimes minutes later and with a new `event_ts`. Downstream totals are inflated. You need each payment counted once, without the streaming state growing forever.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<table><thead><tr><th>payment_id</th><th>amount</th><th>event_ts</th><th>arrives in batch</th></tr></thead><tbody>
+<tr><td>P1</td><td>500</td><td>10:00:05</td><td>1</td></tr>
+<tr><td>P2</td><td>120</td><td>10:00:09</td><td>1</td></tr>
+<tr class="row-gone"><td>P1</td><td>500</td><td>10:03:40</td><td>3</td></tr>
+<tr><td>P3</td><td>75</td><td>10:05:00</td><td>4</td></tr>
+<tr class="row-chg"><td>P1</td><td>500</td><td>11:30:00</td><td>9</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```python
+deduped = (spark.readStream.table("bronze.payments")
+    .withWatermark("event_ts", "30 minutes")
+    .dropDuplicatesWithinWatermark(["payment_id"]))
+
+(deduped.writeStream
+    .option("checkpointLocation", "/Volumes/chk/payments_dedup")
+    .toTable("silver.payments"))
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. **Batch 1:** P1 and P2 are new. Spark writes them and stores `P1` and `P2` in the state store, each with an expiry of its event time plus 30 minutes.
+2. **Batch 3:** P1 arrives again with `event_ts` 10:03:40. Its key is still in state, so the row is **dropped**. This works even though the timestamp differs, because only `payment_id` is the key.
+3. **Batch 4:** P3 is new and written. The watermark moves to about 09:35 (max event time 10:05 minus 30 minutes), so nothing expires yet.
+4. Later batches push the watermark past 10:30, so P1's state entry is **evicted**. State stays small.
+5. **Batch 9:** a resend of P1 at 11:30 is 90 minutes after the original, outside the window, so it's treated as new.
+
+<p class="sc-cap"><strong>state store after batch 4</strong></p>
+<table><thead><tr><th>key in state</th><th>expires when watermark passes</th></tr></thead><tbody>
+<tr><td>P1</td><td>10:30:05</td></tr>
+<tr><td>P2</td><td>10:30:09</td></tr>
+<tr><td>P3</td><td>10:35:00</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Resends within 30 minutes are removed and state is bounded. Choose the watermark from how late duplicates can realistically arrive. If you need a guarantee across any time span, also MERGE into silver on `payment_id` (`foreachBatch` or AUTO CDC), which costs more but never forgets.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"`dropDuplicates(["payment_id", "event_ts"])` with a watermark doesn't remove the resends."* → resends have a different `event_ts`, so they aren't duplicates under that key. *"`dropDuplicates(["payment_id"])` with no watermark"* → correct output, but state grows forever.
+
+</div>
+
+</div>
 
 ---
 

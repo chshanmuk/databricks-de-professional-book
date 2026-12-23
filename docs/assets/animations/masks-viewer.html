@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="pg.css"><title>Row filters and column masks: who sees what</title></head><body>
+<div class="pg">
+<h1>Row filters and column masks: who sees what</h1>
+<div class="sub">One table, one query, three people. Switch the user and the policies to see the result change.</div>
+<div class="row">
+<div class="card">
+ <h2>Run as</h2>
+ <label><input type="radio" name="u" value="priya" checked> priya (groups: sales_south)</label><br>
+ <label><input type="radio" name="u" value="arjun"> arjun (groups: sales_north, pii_readers)</label><br>
+ <label><input type="radio" name="u" value="admin"> dpo_admin (groups: admins, pii_readers)</label>
+ <h2 style="margin-top:10px">Policies on main.crm.customers</h2>
+ <label><input type="checkbox" id="rf" checked> row filter by region</label><br>
+ <label><input type="checkbox" id="cm" checked> mask on email</label>
+</div>
+<div class="card" style="flex:1.6"><h2>Definitions</h2><pre id="code"></pre></div>
+</div>
+<div class="card" style="margin-top:10px"><h2 id="qh"></h2>
+<table><thead><tr><th>id</th><th>name</th><th>region</th><th>email</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="note" id="note"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const rows=[[1,"Ana","south","ana@mail.com"],[2,"Ravi","north","ravi@mail.com"],[3,"Meera","south","meera@mail.com"],[4,"Kiran","east","kiran@mail.com"],[5,"Dev","north","dev@mail.com"]];
+const users={priya:["sales_south"],arjun:["sales_north","pii_readers"],admin:["admins","pii_readers"]};
+function render(){
+ const u=document.querySelector("input[name=u]:checked").value,g=users[u],rf=$("rf").checked,cm=$("cm").checked;
+ $("code").textContent=
+`CREATE FUNCTION main.sec.region_filter(region STRING)
+RETURN is_account_group_member('admins')
+    OR is_account_group_member(concat('sales_', region));
+
+CREATE FUNCTION main.sec.email_mask(email STRING)
+RETURN CASE WHEN is_account_group_member('pii_readers') THEN email
+            ELSE concat('***@', split(email, '@')[1]) END;
+
+ALTER TABLE main.crm.customers ${rf?"SET":"DROP"} ROW FILTER${rf?" main.sec.region_filter ON (region)":""};
+ALTER TABLE main.crm.customers ALTER COLUMN email
+  ${cm?"SET MASK main.sec.email_mask":"DROP MASK"};`;
+ $("qh").textContent=`SELECT * FROM main.crm.customers  — as ${u==="admin"?"dpo_admin":u}`;
+ let shown=0;
+ $("tb").innerHTML=rows.map(r=>{
+  const vis=!rf||g.includes("admins")||g.includes("sales_"+r[2]);
+  if(vis)shown++;
+  const em=!cm||g.includes("pii_readers")?r[3]:`<span class="masked">***@${r[3].split("@")[1]}</span>`;
+  return `<tr class="${vis?'':'gone'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${vis?em:''}</td></tr>`}).join("");
+ let msg=`<b>${u==="admin"?"dpo_admin":u} gets ${shown} of 5 rows.</b> `;
+ if(rf&&!g.includes("admins")) msg+="The row filter runs for every row and keeps only regions matching the user's sales group. Struck-through rows are never returned; the user can't tell they exist. ";
+ if(rf&&g.includes("admins")) msg+="Admins pass the filter for every row. ";
+ if(cm) msg+= g.includes("pii_readers")?"Member of pii_readers, so emails are shown in full. ":"Not in pii_readers, so the mask replaces the email at query time. The stored data is unchanged. ";
+ msg+="<br><b>Exam points:</b> one row filter per table and one mask per column; the function runs with the querying user's identity, so is_account_group_member checks the caller; policies apply in every tool (SQL, notebooks, BI), and to queries from dedicated (single-user) compute via serverless filtering. To apply the same rule to many tables, use ABAC policies with governed tags.";
+ $("note").innerHTML=msg;
+}
+document.querySelectorAll("input").forEach(i=>i.onchange=render);render();
+</script></body></html>

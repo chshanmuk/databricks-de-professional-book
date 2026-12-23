@@ -80,6 +80,9 @@ Rules of thumb you'll use later:
 - One task per core per wave. 8 cores × 4 executors = 32 tasks at a time.
 - A stage where one task takes 10× longer than the median is **skew**.
 
+<iframe class="anim-frame" src="../../assets/animations/spark-execution.html" loading="lazy" title="Animation: How Spark runs a query"></iframe>
+<div class="anim-print-note">Animation (online version): A query becoming a job, stages and tasks, a shuffle between stages, and a collect() that overloads the driver.</div>
+
 ---
 
 ## 0.2 Delta Lake internals
@@ -185,6 +188,83 @@ flowchart LR
 - **Gold** shapes data for consumers: star schemas, aggregates, metric views.
 
 The exam assumes this vocabulary everywhere.
+
+<iframe class="anim-frame" src="../../assets/animations/medallion.html" loading="lazy" title="Animation: Rows moving through bronze, silver and gold"></iframe>
+<div class="anim-print-note">Animation (online version): Sample rows landing in bronze, being cleaned and deduplicated into silver with bad rows quarantined, and aggregated into gold.</div>
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 0.1: Two nightly MERGE jobs collide" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+Two jobs update `silver.orders` every night at 02:00. The India job merges Indian orders and the EU job merges EU orders. About once a week the EU job fails with `ConcurrentAppendException` (on other nights `ConcurrentDeleteReadException`). A colleague wants to add three retries and move on. What's really happening, and what's the proper fix?
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>silver.orders (no partitioning, files mix both regions)</strong></p>
+<table><thead><tr><th>order_id</th><th>region</th><th>status</th><th>file</th></tr></thead><tbody>
+<tr><td>1001</td><td>IN</td><td>shipped</td><td>part-07</td></tr>
+<tr><td>1002</td><td>EU</td><td>packed</td><td>part-07</td></tr>
+<tr><td>1003</td><td>IN</td><td>paid</td><td>part-08</td></tr>
+<tr><td>1004</td><td>EU</td><td>paid</td><td>part-09</td></tr>
+</tbody></table>
+
+Each data file holds rows from both regions, because the table was never laid out by region.
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+-- India job
+MERGE INTO silver.orders t
+USING updates_in s ON t.order_id = s.order_id
+WHEN MATCHED THEN UPDATE SET *
+WHEN NOT MATCHED THEN INSERT *;
+
+-- EU job: same statement with updates_eu
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. Both jobs read **version 41** of the table at 02:00.
+2. The India job rewrites `part-07` (order 1001 changed) and commits **version 42**.
+3. The EU job also needs to rewrite `part-07` (order 1002 changed). When it tries to commit version 42, Delta sees that version 42 already exists.
+4. Delta checks for a logical conflict. The EU job read `part-07`, which the India job has just removed, and its condition `t.order_id = s.order_id` could match rows in the files the India job just added. Either one is a conflict, so the EU job fails.
+
+<table><thead><tr><th>version</th><th>writer</th><th>files removed</th><th>files added</th><th>result</th></tr></thead><tbody>
+<tr class="row-new"><td>42</td><td>India MERGE</td><td>part-07</td><td>part-21</td><td>committed</td></tr>
+<tr class="row-gone"><td>42 (attempt)</td><td>EU MERGE</td><td>part-07</td><td>part-22</td><td>conflict: fails</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Retries would make the job pass most nights, but the two jobs still fight over the same files and one of them repeats all its work. The real fixes:
+
+- **Make the transactions provably disjoint.** Put the region in the merge condition (`ON t.order_id = s.order_id AND t.region = 'EU'`) and lay the table out by region (liquid clustering on `region`), so the two jobs touch different files and Delta can see they don't overlap.
+- **Use row-level concurrency.** On a table with deletion vectors and no partitioning (liquid clustering is fine), recent runtimes check conflicts at the **row** level, so two MERGEs that change different rows in the same file can both commit.
+- **Or run them in sequence** as two tasks in one job, if they don't need to run in parallel.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Two jobs only INSERT into the same table at the same time. One fails. Why?"* Trick question: **blind appends never conflict** with each other. Look for something else, like a schema change in one of them. And remember: Delta has no table locks, so "lock the table" is never the answer.
+
+</div>
+
+</div>
 
 ---
 

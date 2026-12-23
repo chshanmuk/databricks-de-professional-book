@@ -220,6 +220,11 @@ WHERE __START_AT <= TIMESTAMP'2026-06-30 23:59:59'
 !!! danger "Exam trap: SCD2 point-in-time is not Delta time travel"
     `VERSION AS OF` shows the table as it was *stored* at a commit. SCD2 validity columns show what was *true in the business* at a time, even for changes that arrived late. Questions about "as the business saw it on date X" want the `__START_AT`/`__END_AT` filter.
 
+<a id="auto-cdc-playground"></a>
+
+<iframe class="anim-frame play" src="../../assets/animations/scd2-playground.html" loading="lazy" title="Interactive: AUTO CDC playground: SCD Type 1 vs Type 2"></iframe>
+<div class="anim-print-note">Interactive playground (online version): An interactive playground where you send change events, including late ones, and watch SCD1 and SCD2 targets update.</div>
+
 ---
 
 ## 4.6 CDC from snapshots
@@ -294,6 +299,89 @@ for region in ["emea", "apac"]:
 2. Build an SCD1 and an SCD2 target from it. Check that city for 7 is **Hyderabad** in SCD1 (the late row lost), and that SCD2 has three versions for 7 in the right order.
 3. Add `(9, Ravi, Mumbai, UPDATE, 10:07:00, 103.5)` *after* the delete arrives. Confirm it doesn't come back in SCD1.
 4. Add a materialized view `gold_city_counts` over the SCD1 table, then try the same as a streaming table and read the error.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 4.1: A late correction in an SCD Type 2 dimension" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+Customer 1 moved from Vizag to Hyderabad (sequence 3) and later to Goa (sequence 4). Then the source system sends a correction it had delayed: at sequence 2.5 the customer lived in Chennai. With a hand-written MERGE this would corrupt history. What does AUTO CDC do?
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>customers_cdc arriving in this order</strong></p>
+<table><thead><tr><th>seq</th><th>id</th><th>city</th><th>op</th></tr></thead><tbody>
+<tr><td>1</td><td>1</td><td>Vizag</td><td>UPSERT</td></tr>
+<tr><td>3</td><td>1</td><td>Hyderabad</td><td>UPSERT</td></tr>
+<tr><td>4</td><td>1</td><td>Goa</td><td>UPSERT</td></tr>
+<tr class="row-new"><td>2.5</td><td>1</td><td>Chennai</td><td>UPSERT</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```python
+from pyspark import pipelines as dp
+
+dp.create_streaming_table("dim_customer")
+
+dp.create_auto_cdc_flow(
+    target="dim_customer",
+    source="customers_cdc",
+    keys=["id"],
+    sequence_by="seq",
+    apply_as_deletes="op = 'DELETE'",
+    except_column_list=["op", "seq"],
+    stored_as_scd_type=2,
+)
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+Before the late event:
+
+<table><thead><tr><th>id</th><th>city</th><th>__START_AT</th><th>__END_AT</th></tr></thead><tbody>
+<tr><td>1</td><td>Vizag</td><td>1</td><td>3</td></tr>
+<tr><td>1</td><td>Hyderabad</td><td>3</td><td>4</td></tr>
+<tr><td>1</td><td>Goa</td><td>4</td><td>NULL</td></tr>
+</tbody></table>
+
+The event with `seq = 2.5` arrives in a later micro-batch. AUTO CDC orders changes **by `sequence_by`, not by arrival**, so it slots Chennai between Vizag and Hyderabad:
+
+<table><thead><tr><th>id</th><th>city</th><th>__START_AT</th><th>__END_AT</th></tr></thead><tbody>
+<tr class="row-chg"><td>1</td><td>Vizag</td><td>1</td><td>2.5</td></tr>
+<tr class="row-new"><td>1</td><td>Chennai</td><td>2.5</td><td>3</td></tr>
+<tr><td>1</td><td>Hyderabad</td><td>3</td><td>4</td></tr>
+<tr><td>1</td><td>Goa</td><td>4</td><td>NULL</td></tr>
+</tbody></table>
+
+Try it yourself in the [AUTO CDC playground](#auto-cdc-playground): press **Example: late event**.
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+History stays correct without any extra code. With `stored_as_scd_type=1`, the same late event is simply ignored, because a newer value (Goa, seq 4) already won.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Rows with the same key and the same sequence value"* → AUTO CDC can't order them; the sequence column must be unique per key change. *"Track history only when the address changes, not when `last_login` changes"* → `track_history_column_list=["city"]` (or `track_history_except_column_list`).
+
+</div>
+
+</div>
 
 ---
 

@@ -81,6 +81,9 @@ Facts that get tested:
     - *"Any violation means upstream sent corrupt data. Stop immediately."* → **fail**.
     - *"Track how many rows violate the new rule before enforcing it"* → **warn**.
 
+<iframe class="anim-frame" src="../../assets/animations/expectations.html" loading="lazy" title="Animation: Expectations: warn, drop, fail"></iframe>
+<div class="anim-print-note">Animation (online version): Four rows meeting warn, drop and fail expectations, a NULL counting as a failure, and the event log counts.</div>
+
 ---
 
 ## 11.3 The quarantine pattern
@@ -137,6 +140,9 @@ def get_rules(tag):
 def orders_silver(): ...
 ```
 
+<iframe class="anim-frame" src="../../assets/animations/quarantine.html" loading="lazy" title="Animation: The quarantine pattern"></iframe>
+<div class="anim-print-note">Animation (online version): One rules dictionary driving both the clean table and the quarantine table.</div>
+
 ---
 
 ## 11.4 Delta table constraints
@@ -192,6 +198,83 @@ if n_bad > 1000:
 1. Build `orders_silver` with one warn, one drop and one fail expectation on generated data with planted errors. Run it, read the counts in the UI and the event log, then trigger the fail rule.
 2. Implement quarantine with a NULL-safe complement. Prove that `count(silver) + count(quarantine) = count(bronze)`.
 3. Add a CHECK constraint to a table that already has a violating row and read the error. Fix the row and retry.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 11.1: Three rules, three different actions" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+An orders pipeline has three rules. A missing `order_id` makes the row useless. A negative `amount` must never reach silver, but you must be able to review those rows. A missing `email` is acceptable but should be counted. Which expectation action fits each, and where do the bad rows go?
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>bronze_orders</strong></p>
+<table><thead><tr><th>order_id</th><th>amount</th><th>email</th></tr></thead><tbody>
+<tr><td>O1</td><td>120</td><td>a@x.com</td></tr>
+<tr class="row-gone"><td>NULL</td><td>40</td><td>b@x.com</td></tr>
+<tr class="row-chg"><td>O3</td><td>-15</td><td>c@x.com</td></tr>
+<tr><td>O4</td><td>60</td><td>NULL</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```python
+from pyspark import pipelines as dp
+
+rules = {"valid_id": "order_id IS NOT NULL", "positive_amount": "amount >= 0"}
+
+@dp.table
+@dp.expect("has_email", "email IS NOT NULL")          # warn: keep and count
+@dp.expect_all_or_drop(rules)                          # drop if any rule fails
+def silver_orders():
+    return spark.readStream.table("bronze_orders")
+
+@dp.table
+def quarantine_orders():
+    return (spark.readStream.table("bronze_orders")
+            .where("NOT ((order_id IS NOT NULL) AND (amount >= 0))"))
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. **O1** passes every rule and goes to silver.
+2. The row with NULL `order_id` fails `valid_id`: dropped from silver, landed in quarantine.
+3. **O3** has `amount = -15`: dropped from silver, landed in quarantine for review.
+4. **O4** has no email: `has_email` fails, but `expect` only records it, so the row goes to silver.
+5. The event log records passed and failed counts per expectation, for each update.
+
+<table><thead><tr><th>table</th><th>rows</th></tr></thead><tbody>
+<tr><td>silver_orders</td><td>O1, O4</td></tr>
+<tr><td>quarantine_orders</td><td>NULL-id row, O3</td></tr>
+<tr><td>event log</td><td>has_email: 1 failed; valid_id: 1 failed; positive_amount: 1 failed</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Clean rows flow on, bad rows are kept for review, and every failure is counted. If a rule failing means the whole batch is wrong (for example a wrong currency in a finance feed), use `expect_or_fail` instead: the update stops and nothing from that batch is written.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"A rule like `amount >= 0` and a row where amount is NULL"* → the expression is NULL, which counts as a **failure**, so the row is dropped. Write `amount IS NULL OR amount >= 0` if NULLs should pass. The same NULL also makes the quarantine filter NULL, so that row would vanish from both tables; wrap the condition in `coalesce(..., false)` to keep it.
+
+</div>
+
+</div>
 
 ---
 

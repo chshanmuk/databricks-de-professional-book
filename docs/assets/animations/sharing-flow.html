@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>OpenSharing: provider, share, recipient</title></head><body>
+<div class="anim"><h1>OpenSharing: provider, share, recipient</h1><div class="sub">Live, read-only access without copying data</div><div class="stage">
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="pv" class="el hide"><rect x="20" y="20" width="250" height="260" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text x="145.0" y="34" class="small mut" text-anchor="middle">Provider workspace (Unity Catalog)</text></g>
+<g id="t1" class="el hide"><rect x="40" y="60" width="210" height="34" rx="8" class="box"/><text xml:space="preserve" x="145.0" y="82.0" class="mono small" text-anchor="middle">sales.orders (table)</text></g>
+<g id="t2" class="el hide"><rect x="40" y="104" width="210" height="34" rx="8" class="box"/><text xml:space="preserve" x="145.0" y="126.0" class="mono small" text-anchor="middle">sales.v_orders_eu (view)</text></g>
+<g id="t3" class="el hide"><rect x="40" y="148" width="210" height="34" rx="8" class="box"/><text xml:space="preserve" x="145.0" y="170.0" class="mono small" text-anchor="middle">ref.files (volume)</text></g>
+<g id="sh" class="el hide"><rect x="300" y="60" width="200" height="80" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text xml:space="preserve" x="400.0" y="92.0" class="mono small" text-anchor="middle">SHARE orders_share</text><text xml:space="preserve" x="400.0" y="105.0" class="mono small" text-anchor="middle">ADD TABLE sales.orders</text><text xml:space="preserve" x="400.0" y="118.0" class="mono small" text-anchor="middle">WITH HISTORY</text></g>
+<g id="rc" class="el hide"><rect x="300" y="170" width="200" height="60" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text xml:space="preserve" x="400.0" y="198.5" class="mono small" text-anchor="middle">RECIPIENT acme</text><text xml:space="preserve" x="400.0" y="211.5" class="mono small" text-anchor="middle">(sharing identifier)</text></g>
+<g id="rv" class="el hide"><rect x="540" y="20" width="260" height="260" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text x="670.0" y="34" class="small mut" text-anchor="middle">Recipient</text></g>
+<g id="cat" class="el hide"><rect x="560" y="60" width="220" height="60" rx="8" class="box"/><text xml:space="preserve" x="670.0" y="88.5" class="mono small" text-anchor="middle">CREATE CATALOG acme_in</text><text xml:space="preserve" x="670.0" y="101.5" class="mono small" text-anchor="middle">USING SHARE prov.orders_share</text></g>
+<g id="rd" class="el hide"><rect x="560" y="140" width="220" height="60" rx="8" class="box"/><text xml:space="preserve" x="670.0" y="168.5" class="small" text-anchor="middle">SELECT ... reads the</text><text xml:space="preserve" x="670.0" y="181.5" class="small" text-anchor="middle">provider&#x27;s files directly</text></g>
+<g id="open" class="el hide"><rect x="560" y="220" width="220" height="50" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text xml:space="preserve" x="670.0" y="243.5" class="small" text-anchor="middle">non-Databricks: open</text><text xml:space="preserve" x="670.0" y="256.5" class="small" text-anchor="middle">protocol + token file</text></g>
+<g id="a1" class="el hide"><line x1="252" y1="80" x2="298" y2="95" class="arrow"/></g>
+<g id="a2" class="el hide"><line x1="400" y1="142" x2="400" y2="168" class="arrow"/></g>
+<g id="a3" class="el hide"><line x1="502" y1="200" x2="558" y2="90" class="arrow"/></g>
+<g id="facts" class="el hide"><rect x="20" y="300" width="780" height="110" rx="8" class="box"/><text xml:space="preserve" x="30" y="334.0" class="small">Facts the exam checks</text><text xml:space="preserve" x="30" y="347.0" class="small">• read-only for the recipient; no copy is made, data stays in the provider&#x27;s storage</text><text xml:space="preserve" x="30" y="360.0" class="small">• WITH HISTORY lets recipients time travel, read the change data feed and stream from the share</text><text xml:space="preserve" x="30" y="373.0" class="small">• share a view to filter rows or columns; partition filters or dynamic views limit data per recipient</text><text xml:space="preserve" x="30" y="386.0" class="small">• Clean Rooms: several parties run approved code over combined data without seeing each other&#x27;s raw rows</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>The provider</b> owns tables, views and volumes in Unity Catalog.",
+"on": [
+"t1",
+"t2",
+"t3",
+"pv"
+],
+"hl": [
+"pv"
+]
+},
+{
+"cap": "<b>A share</b> is a named collection of those assets. Add a table <code>WITH HISTORY</code> if recipients need time travel, CDF or streaming.",
+"on": [
+"sh",
+"a1"
+],
+"hl": [
+"sh"
+]
+},
+{
+"cap": "<b>A recipient</b> represents the consumer. Databricks recipients are identified by their metastore's sharing identifier; then you grant the share to the recipient.",
+"on": [
+"rc",
+"a2"
+],
+"hl": [
+"rc"
+]
+},
+{
+"cap": "<b>The recipient mounts the share as a catalog</b> and queries it like any other catalog.",
+"on": [
+"rv",
+"cat",
+"a3"
+],
+"hl": [
+"cat"
+]
+},
+{
+"cap": "<b>No copy.</b> Queries read the provider's current data directly, so recipients always see the latest version.",
+"on": [
+"rd"
+],
+"hl": [
+"rd"
+]
+},
+{
+"cap": "<b>Open sharing</b> reaches tools outside Databricks with a credential file and the open protocol.",
+"on": [
+"open"
+],
+"hl": [
+"open"
+]
+},
+{
+"cap": "<b>Remember these limits and options</b>; most sharing questions test one of them.",
+"on": [
+"facts"
+],
+"hl": [
+"facts"
+]
+}
+]});
+</script></body></html>

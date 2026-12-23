@@ -258,6 +258,9 @@ stateDiagram-v2
     RUNNING --> RUNNING: continuous mode
 ```
 
+<iframe class="anim-frame" src="../../assets/animations/pipeline-modes.html" loading="lazy" title="Animation: Pipeline modes and refreshes"></iframe>
+<div class="anim-print-note">Animation (online version): Triggered vs continuous, development vs production mode, validate, and why a full refresh can lose data.</div>
+
 ---
 
 ## 3.5 Streaming table or materialized view?
@@ -334,6 +337,82 @@ Objective **1.8**. Both run on the same Spark Structured Streaming engine. The d
     4. Add a fourth file with a **new column** `coupon_code`. Run again and watch the schema evolve.
     5. Add a file with `"amount": "abc"`. Find the value in `_rescued_data` in bronze.
     6. Click **Full refresh** on `orders_bronze`. It's refused because of `pipelines.reset.allowed = false`.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 3.1: A new column arrives in the landing folder" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+An Auto Loader stream reads JSON orders into a bronze streaming table. The vendor starts sending a new field, `coupon_code`, without telling you. What happens with each schema evolution mode, and which one keeps the data and the pipeline running?
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<table><thead><tr><th>file</th><th>fields</th></tr></thead><tbody>
+<tr><td>orders_0601.json</td><td>order_id, amount, ts</td></tr>
+<tr><td>orders_0602.json</td><td>order_id, amount, ts</td></tr>
+<tr class="row-new"><td>orders_0603.json</td><td>order_id, amount, ts, coupon_code</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```python
+from pyspark import pipelines as dp
+
+@dp.table(name="bronze_orders")
+def bronze_orders():
+    return (spark.readStream.format("cloudFiles")
+            .option("cloudFiles.format", "json")
+            .option("cloudFiles.schemaEvolutionMode", "addNewColumns")  # the default
+            .load("/Volumes/raw/vendor/orders/"))
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. Auto Loader inferred the schema from the first files and stored it under the schema location: `order_id, amount, ts`.
+2. `orders_0603.json` arrives with `coupon_code`. Auto Loader detects a column that isn't in the stored schema.
+3. With **addNewColumns**, it adds `coupon_code` to the stored schema and **stops the stream** with an `UnknownFieldException`.
+4. In a declarative pipeline the update **restarts automatically** and continues with the new schema. Older rows have `coupon_code = NULL`.
+
+<p class="sc-cap"><strong>bronze_orders after the restart</strong></p>
+<table><thead><tr><th>order_id</th><th>amount</th><th>coupon_code</th></tr></thead><tbody>
+<tr><td>501</td><td>120.0</td><td>NULL</td></tr>
+<tr><td>502</td><td>80.0</td><td>NULL</td></tr>
+<tr class="row-new"><td>503</td><td>99.0</td><td>NEW10</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+How the four modes behave when `coupon_code` appears:
+
+<table><thead><tr><th>mode</th><th>what happens</th></tr></thead><tbody>
+<tr><td>addNewColumns (default)</td><td>stream stops once, schema gains the column, restart continues</td></tr>
+<tr><td>rescue</td><td>schema never changes; coupon_code lands in _rescued_data as JSON; no failure</td></tr>
+<tr><td>failOnNewColumns</td><td>stream fails and stays failed until you change the schema or the data</td></tr>
+<tr><td>none</td><td>column ignored; nothing rescued unless rescuedDataColumn is set</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"The bronze table must never stop, and no data may be lost when columns change."* → **rescue** mode (or schema hints plus `_rescued_data`). *"A job using plain Structured Streaming fails on a new column and never recovers."* → it needs a restart policy (job retries); only declarative pipelines restart for you.
+
+</div>
+
+</div>
 
 ---
 

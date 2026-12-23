@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Spill: when a task runs out of memory</title></head><body>
+<div class="anim"><h1>Spill: when a task runs out of memory</h1><div class="sub">Symptom, cause and fix</div><div class="stage">
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="ex" class="el hide"><rect x="20" y="30" width="300" height="200" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text x="170.0" y="44" class="small mut" text-anchor="middle">executor memory (one task&#x27;s share)</text></g>
+<g id="um" class="el hide"><rect x="40" y="60" width="260" height="100" rx="8" class="box" style="fill:rgba(19,141,144,.2)"/><text x="170.0" y="74" class="small mut" text-anchor="middle">execution memory</text></g>
+<g id="data" class="el hide"><rect x="50" y="90" width="60" height="60" rx="8" class="amber"/><text xml:space="preserve" x="80.0" y="118.5" class="wtxt small" text-anchor="middle">sort</text><text xml:space="preserve" x="80.0" y="131.5" class="wtxt small" text-anchor="middle">buffer</text></g>
+<g id="disk" class="el hide"><rect x="20" y="260" width="300" height="80" rx="8" class="box" style="fill:rgba(198,40,40,.18)"/><text xml:space="preserve" x="170.0" y="298.5" class="small" text-anchor="middle">local disk</text><text xml:space="preserve" x="170.0" y="311.5" class="small" text-anchor="middle">spill files</text></g>
+<text id="sz" x="170" y="220" class="el mono" text-anchor="middle">partition: 300 MB</text>
+<g id="ui" class="el hide"><rect x="360" y="30" width="440" height="120" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text xml:space="preserve" x="370" y="75.5" class="mono small">Spark UI → stage → task metrics</text><text xml:space="preserve" x="370" y="88.5" class="mono small">Spill (memory): 4.1 GB   Spill (disk): 1.2 GB</text><text xml:space="preserve" x="370" y="101.5" class="mono small">Shuffle read: 300 MB per task</text><text xml:space="preserve" x="370" y="114.5" class="mono small">Duration: 3 min (median 20 s)</text></g>
+<g id="fix" class="el hide"><rect x="360" y="170" width="440" height="170" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text xml:space="preserve" x="370" y="221.0" class="small">Fixes, cheapest first</text><text xml:space="preserve" x="370" y="234.0" class="small">1 more, smaller partitions: raise shuffle partitions or let</text><text xml:space="preserve" x="370" y="247.0" class="small">  AQE size them (advisoryPartitionSizeInBytes)</text><text xml:space="preserve" x="370" y="260.0" class="small">2 fix skew if only some tasks spill</text><text xml:space="preserve" x="370" y="273.0" class="small">3 filter and select columns earlier</text><text xml:space="preserve" x="370" y="286.0" class="small">4 bigger memory per core (memory-optimized nodes)</text><text xml:space="preserve" x="370" y="299.0" class="small">5 Photon uses memory more efficiently</text></g>
+<g id="nb" class="el hide"><rect x="20" y="354" width="780" height="58" rx="8" class="box"/><text xml:space="preserve" x="410.0" y="381.5" class="small" text-anchor="middle">Spill is not an error: the job finishes, but slower. An OutOfMemoryError happens when</text><text xml:space="preserve" x="410.0" y="394.5" class="small" text-anchor="middle">spilling is not possible (e.g. a huge broadcast, or collect on the driver).</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>Each task gets a share</b> of executor memory for sorts, aggregations and joins.",
+"on": [
+"ex",
+"um"
+],
+"hl": [
+"um"
+]
+},
+{
+"cap": "<b>A 300 MB shuffle partition</b> needs more memory than the task has.",
+"on": [
+"data"
+],
+"hl": [
+"data"
+],
+"text": {
+"sz": "partition: 300 MB → too big"
+}
+},
+{
+"cap": "<b>Spill.</b> Spark writes sorted chunks to local disk and merges them later. It works, but disk is much slower than memory.",
+"on": [
+"disk"
+],
+"move": {
+"data": [
+0,
+190
+]
+},
+"hl": [
+"disk"
+]
+},
+{
+"cap": "<b>How you see it:</b> Spill (memory) and Spill (disk) in the stage's task metrics, often with long task times.",
+"on": [
+"ui"
+],
+"hl": [
+"ui"
+]
+},
+{
+"cap": "<b>Fixes,</b> starting with the cheapest: smaller partitions, fix skew, read less, then bigger memory per core.",
+"on": [
+"fix"
+],
+"hl": [
+"fix"
+]
+},
+{
+"cap": "<b>Spill vs OOM:</b> spill slows a job down; out-of-memory errors kill tasks or the driver.",
+"on": [
+"nb"
+],
+"hl": [
+"nb"
+]
+}
+]});
+</script></body></html>

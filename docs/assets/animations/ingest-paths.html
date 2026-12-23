@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="Chadaram Shanmuk"><link rel="stylesheet" href="engine.css"><title>Choosing an ingestion path</title></head><body>
+<div class="anim"><h1>Choosing an ingestion path</h1><div class="sub">How each tool tracks what it already loaded</div><div class="stage">
+<svg viewBox="0 0 820 420" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g id="al" class="el hide"><rect x="20" y="20" width="250" height="170" rx="8" class="box" style="fill:rgba(51,102,204,.18)"/><text xml:space="preserve" x="145.0" y="64.5" class="small" text-anchor="middle">Auto Loader</text><text xml:space="preserve" x="145.0" y="77.5" class="small" text-anchor="middle">spark.readStream</text><text xml:space="preserve" x="145.0" y="90.5" class="small" text-anchor="middle">  .format(&quot;cloudFiles&quot;)</text><text xml:space="preserve" x="145.0" y="103.5" class="small" text-anchor="middle"></text><text xml:space="preserve" x="145.0" y="116.5" class="small" text-anchor="middle">tracks seen files in the</text><text xml:space="preserve" x="145.0" y="129.5" class="small" text-anchor="middle">checkpoint (RocksDB);</text><text xml:space="preserve" x="145.0" y="142.5" class="small" text-anchor="middle">millions of files; schema</text><text xml:space="preserve" x="145.0" y="155.5" class="small" text-anchor="middle">inference and evolution</text></g>
+<g id="ci" class="el hide"><rect x="285" y="20" width="250" height="170" rx="8" class="box" style="fill:rgba(19,141,144,.2)"/><text xml:space="preserve" x="410.0" y="71.0" class="small" text-anchor="middle">COPY INTO</text><text xml:space="preserve" x="410.0" y="84.0" class="small" text-anchor="middle">SQL, batch, idempotent</text><text xml:space="preserve" x="410.0" y="97.0" class="small" text-anchor="middle"></text><text xml:space="preserve" x="410.0" y="110.0" class="small" text-anchor="middle">skips files it already loaded</text><text xml:space="preserve" x="410.0" y="123.0" class="small" text-anchor="middle">(tracked in table metadata);</text><text xml:space="preserve" x="410.0" y="136.0" class="small" text-anchor="middle">thousands of files;</text><text xml:space="preserve" x="410.0" y="149.0" class="small" text-anchor="middle">re-run safely</text></g>
+<g id="kf" class="el hide"><rect x="550" y="20" width="250" height="170" rx="8" class="box" style="fill:rgba(123,79,201,.2)"/><text xml:space="preserve" x="675.0" y="64.5" class="small" text-anchor="middle">Kafka / Event Hubs / Kinesis</text><text xml:space="preserve" x="675.0" y="77.5" class="small" text-anchor="middle">spark.readStream</text><text xml:space="preserve" x="675.0" y="90.5" class="small" text-anchor="middle">  .format(&quot;kafka&quot;)</text><text xml:space="preserve" x="675.0" y="103.5" class="small" text-anchor="middle"></text><text xml:space="preserve" x="675.0" y="116.5" class="small" text-anchor="middle">tracks offsets per partition</text><text xml:space="preserve" x="675.0" y="129.5" class="small" text-anchor="middle">in the checkpoint;</text><text xml:space="preserve" x="675.0" y="142.5" class="small" text-anchor="middle">startingOffsets only applies</text><text xml:space="preserve" x="675.0" y="155.5" class="small" text-anchor="middle">to the FIRST run</text></g>
+<g id="lc" class="el hide"><rect x="20" y="210" width="380" height="90" rx="8" class="box" style="fill:rgba(46,139,87,.2)"/><text xml:space="preserve" x="210.0" y="247.0" class="small" text-anchor="middle">Lakeflow Connect</text><text xml:space="preserve" x="210.0" y="260.0" class="small" text-anchor="middle">managed connectors for SaaS apps (Salesforce...)</text><text xml:space="preserve" x="210.0" y="273.0" class="small" text-anchor="middle">and databases (SQL Server CDC): no code, incremental</text></g>
+<g id="zb" class="el hide"><rect x="420" y="210" width="380" height="90" rx="8" class="box" style="fill:rgba(232,163,23,.24)"/><text xml:space="preserve" x="610.0" y="247.0" class="small" text-anchor="middle">Zerobus / SQL / REST pushes</text><text xml:space="preserve" x="610.0" y="260.0" class="small" text-anchor="middle">apps write rows straight into a Delta table</text><text xml:space="preserve" x="610.0" y="273.0" class="small" text-anchor="middle">without a message bus</text></g>
+<g id="q" class="el hide"><rect x="20" y="320" width="780" height="96" rx="8" class="box"/><text xml:space="preserve" x="30" y="347.0" class="small">Pick by question</text><text xml:space="preserve" x="30" y="360.0" class="small">• files arriving continuously, many files, schema changes → Auto Loader</text><text xml:space="preserve" x="30" y="373.0" class="small">• a SQL user loading a few thousand files on demand → COPY INTO</text><text xml:space="preserve" x="30" y="386.0" class="small">• events on a message bus → readStream from Kafka</text><text xml:space="preserve" x="30" y="399.0" class="small">• data in a SaaS app or an OLTP database → Lakeflow Connect</text></g>
+</svg>
+</div><div class="caption"></div>
+<div class="controls"><button class="restart">⟲</button><button class="prev">◀ Back</button><button class="play">▶ Play</button><button class="next">Next ▶</button><div class="dots"></div><span class="count"></span></div></div>
+<script src="engine.js"></script>
+<script>
+Anim.run({interval:4200,steps:[
+{
+"cap": "<b>Auto Loader</b> incrementally ingests files. It remembers which files it has processed in the stream's checkpoint, so each file is loaded once.",
+"on": [
+"al"
+],
+"hl": [
+"al"
+]
+},
+{
+"cap": "<b>COPY INTO</b> is a SQL command. Running it again skips files already loaded into that table, so it is safe to retry.",
+"on": [
+"ci"
+],
+"hl": [
+"ci"
+]
+},
+{
+"cap": "<b>Message buses</b> are read as streams. Progress is tracked as offsets per partition in the checkpoint; <code>startingOffsets</code> is ignored once a checkpoint exists.",
+"on": [
+"kf"
+],
+"hl": [
+"kf"
+]
+},
+{
+"cap": "<b>Lakeflow Connect</b> provides managed, incremental connectors for applications and databases, including change data capture.",
+"on": [
+"lc"
+],
+"hl": [
+"lc"
+]
+},
+{
+"cap": "<b>Push-based ingestion</b> lets producers write directly into tables when there is no file drop or bus.",
+"on": [
+"zb"
+],
+"hl": [
+"zb"
+]
+},
+{
+"cap": "<b>Exam questions describe the source.</b> Match the source and volume to the tool.",
+"on": [
+"q"
+],
+"hl": [
+"q"
+]
+}
+]});
+</script></body></html>

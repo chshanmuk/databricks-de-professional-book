@@ -107,6 +107,9 @@ Facts to remember:
 !!! question "How the exam asks"
     *"Which constraint does Delta enforce?"* → NOT NULL and CHECK; PK/FK are informational. *"Generate surrogate keys for a dimension without a separate sequence job."* → an identity column.
 
+<iframe class="anim-frame" src="../../assets/animations/star-schema.html" loading="lazy" title="Animation: A star schema on the lakehouse"></iframe>
+<div class="anim-print-note">Animation (online version): A fact table with date, product and SCD2 store dimensions, informational keys with RELY, and clustering.</div>
+
 ---
 
 ## 19.3 Materialized views for gold aggregates
@@ -139,6 +142,9 @@ def daily_revenue_by_region():
 - **Incremental refresh** depends on the query shape and on source features (row tracking, deletion vectors, change data feed help). Non-deterministic functions and some constructs force full recomputes.
 - MV vs streaming table vs view ([§3.5](03-pipelines-autoloader.md#35-streaming-table-or-materialized-view)): MV = always correct result of a query, recomputed (incrementally) when sources change, including updates and deletes; streaming table = append-style incremental processing of new input; view = no storage, computed at query time.
 - Readers need `SELECT` on the MV only; the owner's identity reads the sources.
+
+<iframe class="anim-frame" src="../../assets/animations/mv-refresh.html" loading="lazy" title="Animation: How a materialized view refreshes"></iframe>
+<div class="anim-print-note">Animation (online version): A new row arriving and an incremental refresh recomputing only the affected group.</div>
 
 ---
 
@@ -203,6 +209,82 @@ They combine well: a metric view can sit on a star (or on MVs), and frequently u
 1. Build `dim_customer` (SCD2 via AUTO CDC), `dim_date` and `fact_order_line` with identity keys and PK/FK `RELY` constraints.
 2. Create the MV above, insert new facts, refresh it, and check in the pipeline event log whether the refresh was incremental.
 3. Create the metric view, then query revenue by month, by region, and by both. Compare `avg_order_value` by month with the average of a daily-grain MV's values.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 19.1: Revenue by the store&#x27;s city at the time of sale" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+Store S1 moved from Vizag to Hyderabad on Dec 10. The business wants revenue by city where each sale counts for the city the store was in **when the sale happened**, refreshed hourly as a gold table.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<p class="sc-cap"><strong>silver.dim_store (SCD Type 2 from AUTO CDC)</strong></p>
+<table><thead><tr><th>store_id</th><th>city</th><th>__START_AT</th><th>__END_AT</th></tr></thead><tbody>
+<tr><td>S1</td><td>Vizag</td><td>2026-01-01</td><td>2026-12-10</td></tr>
+<tr><td>S1</td><td>Hyderabad</td><td>2026-12-10</td><td>NULL</td></tr>
+</tbody></table>
+
+<p class="sc-cap"><strong>silver.fact_sales</strong></p>
+<table><thead><tr><th>sale_id</th><th>store_id</th><th>sale_ts</th><th>amount</th></tr></thead><tbody>
+<tr><td>1</td><td>S1</td><td>2026-12-05</td><td>100</td></tr>
+<tr><td>2</td><td>S1</td><td>2026-12-12</td><td>250</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```sql
+CREATE OR REPLACE MATERIALIZED VIEW gold.revenue_by_city
+SCHEDULE EVERY 1 HOUR
+AS
+SELECT d.city, sum(f.amount) AS revenue
+FROM silver.fact_sales f
+JOIN silver.dim_store d
+  ON  f.store_id = d.store_id
+  AND f.sale_ts >= d.__START_AT
+  AND (d.__END_AT IS NULL OR f.sale_ts < d.__END_AT)
+GROUP BY d.city;
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. Sale 1 (Dec 5) matches the Vizag row, whose validity runs from Jan 1 to Dec 10.
+2. Sale 2 (Dec 12) matches the Hyderabad row, which is still open (`__END_AT` is NULL).
+3. A join on `store_id` alone would match **both** rows for each sale and double the revenue. The time-range condition is what makes it an **as-of** join.
+4. Each hour the materialized view refreshes, incrementally where it can, so new sales are added without recomputing all of history.
+
+<p class="sc-cap"><strong>gold.revenue_by_city</strong></p>
+<table><thead><tr><th>city</th><th>revenue</th></tr></thead><tbody>
+<tr class="row-new"><td>Vizag</td><td>100</td></tr>
+<tr class="row-new"><td>Hyderabad</td><td>250</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+Each sale is counted once, under the right city. If the business instead wanted all revenue under the store's **current** city, you'd join only the open rows (`__END_AT IS NULL`), or use an SCD Type 1 dimension.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Revenue doubled after switching the dimension to SCD Type 2"* → the join is missing the validity-range condition. *"Define revenue once so every dashboard computes it the same way"* → a Unity Catalog **metric view**.
+
+</div>
+
+</div>
 
 ---
 

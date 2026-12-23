@@ -48,7 +48,7 @@ Every topic follows the same five steps:
 Each chapter ends with practice questions. Click an option to check yourself. The book closes with **two full 60-question timed mock exams**, a **one-page cheat sheet** and an exam-day plan.
 
 !!! tip "Animated diagrams"
-    The hardest ideas (the Delta transaction log, Auto Loader, watermarks and state, AUTO CDC with SCD Type 2, liquid clustering, declarative pipeline refreshes, Unity Catalog inheritance and join strategies) come with **step-through animations**. Press **Next ▶** or use your arrow keys to walk through them. They're all in the [animation gallery](appendix/animations.md).
+    Every chapter has **step-through animations** of the mechanisms the exam tests (38 in all), three **interactive playgrounds** (AUTO CDC with SCD Type 2, window functions, row filters and masks), and a **worked scenario** that walks a real problem through its data, code, run and result, ending with the twist the exam adds. Press **Next ▶** or use your arrow keys. Everything is listed in the [animation gallery](appendix/animations.md).
 
 ## How the book is organised
 

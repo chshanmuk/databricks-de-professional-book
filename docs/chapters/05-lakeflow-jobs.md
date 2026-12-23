@@ -109,6 +109,9 @@ n = dbutils.jobs.taskValues.get(taskKey="validate", key="row_count",
 
 **Dynamic value references** are placeholders resolved when the run starts: `{{job.id}}`, `{{job.run_id}}`, `{{job.start_time.iso_date}}`, `{{task.name}}`, `{{job.parameters.<name>}}`, `{{tasks.<task>.values.<key>}}`, and `{{input}}` inside a For each loop.
 
+<iframe class="anim-frame" src="../../assets/animations/task-values.html" loading="lazy" title="Animation: Job parameters and task values"></iframe>
+<div class="anim-print-note">Animation (online version): Job parameters reaching tasks, one task setting a task value, a later task reading it, and an If/else branch using it.</div>
+
 ---
 
 ## 5.4 Driving jobs from the REST API, CLI and SDK
@@ -308,6 +311,91 @@ tasks:
 2. Make one region fail on purpose. Watch the For each task fail, then repair the run and confirm only that iteration reruns.
 3. Trigger the job three ways: UI, `databricks jobs run-now`, and the SDK with a different `job_parameters` value.
 4. Switch the job between performance optimized and standard mode and compare the start-up time in the run's timeline.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 5.1: One country fails in a For each loop" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+A nightly job finds which countries have new files, then processes each country in parallel with a For each task. Tonight `DE` fails because of a bad file. You fix the file. How do you finish the run without reprocessing the other countries?
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+<table><thead><tr><th>task</th><th>output</th></tr></thead><tbody>
+<tr><td>find_countries</td><td>taskValues: countries = [&quot;IN&quot;,&quot;US&quot;,&quot;DE&quot;,&quot;FR&quot;]</td></tr>
+<tr><td>process_country (For each)</td><td>runs 4 iterations, concurrency 2</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```python
+# find_countries notebook
+countries = [r.country for r in spark.sql(
+    "SELECT DISTINCT country FROM bronze.new_files").collect()]
+dbutils.jobs.taskValues.set(key="countries", value=countries)
+```
+
+```yaml
+- task_key: process_country
+  depends_on: [{task_key: find_countries}]
+  for_each_task:
+    inputs: "{{tasks.find_countries.values.countries}}"
+    concurrency: 2
+    task:
+      task_key: process_country_iteration
+      notebook_task:
+        notebook_path: ../src/process_country.py
+        base_parameters:
+          country: "{{input}}"
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+<table><thead><tr><th>iteration</th><th>status</th></tr></thead><tbody>
+<tr><td>IN</td><td>succeeded</td></tr>
+<tr><td>US</td><td>succeeded</td></tr>
+<tr class="row-gone"><td>DE</td><td>failed: corrupt file</td></tr>
+<tr><td>FR</td><td>succeeded</td></tr>
+</tbody></table>
+
+1. Because one iteration failed, the For each task is **Failed**, and so is the run.
+2. You fix the bad file in the landing volume.
+3. In the run page you click **Repair run** (or call `jobs/runs/repair` with `rerun_all_failed_tasks: true`).
+4. The repair reruns only the failed work: the `DE` iteration. `find_countries` is not rerun, so the countries list (task value) from the original run is reused.
+
+<table><thead><tr><th>iteration</th><th>after repair</th></tr></thead><tbody>
+<tr><td>IN</td><td>succeeded (kept)</td></tr>
+<tr><td>US</td><td>succeeded (kept)</td></tr>
+<tr class="row-new"><td>DE</td><td>succeeded (repair)</td></tr>
+<tr><td>FR</td><td>succeeded (kept)</td></tr>
+</tbody></table>
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+The run ends green and IN, US and FR weren't processed twice. That only works because each iteration is **idempotent**: rerunning `DE` overwrites that country's slice with `replaceWhere` or MERGE instead of blindly appending.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Rerun the failed run with a different parameter value"* → repair lets you pass new job parameters. *"Retries on the task would have fixed it"* → no: retries help with transient errors, not a corrupt file. Retries rerun the whole task, while a repair reruns only what failed.
+
+</div>
+
+</div>
 
 ---
 

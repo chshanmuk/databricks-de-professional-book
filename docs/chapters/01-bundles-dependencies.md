@@ -291,6 +291,9 @@ sequenceDiagram
 
 Chapter 18 covers this flow in depth: authentication, Git folders, and promotion between workspaces.
 
+<iframe class="anim-frame" src="../../assets/animations/bundle-deploy.html" loading="lazy" title="Animation: The bundle deploy loop"></iframe>
+<div class="anim-print-note">Animation (online version): Validate, deploy and run against a dev target, then deploy to prod as a service principal, then destroy.</div>
+
 ---
 
 ## 1.5 How libraries get onto compute
@@ -317,6 +320,9 @@ dbutils.library.restartPython()   # needed after some installs, e.g. upgrading a
 
 - Notebook-scoped libraries apply only to the current notebook session, not to other notebooks on the same cluster.
 - In a job, `%pip` runs at the start of every run, which adds time. For production, declare dependencies on the environment or cluster.
+
+<iframe class="anim-frame" src="../../assets/animations/library-install.html" loading="lazy" title="Animation: How a wheel reaches compute"></iframe>
+<div class="anim-print-note">Animation (online version): A wheel built, uploaded and installed on classic compute, serverless environments and with %pip, plus the common failures.</div>
 
 ---
 
@@ -370,6 +376,101 @@ flowchart TD
     5. `databricks bundle run <job_key>` and watch the run.
     6. Pin a conflicting version (for example `numpy<1.20`) in the environment dependencies, redeploy, run, and read the error. Then fix it.
     7. `databricks bundle destroy` to clean up.
+
+---
+
+## Worked scenarios
+
+Step through each scenario with **Next**, or click a tab. Every one ends with the twist the exam likes to add.
+
+<div class="scenario" data-title="Scenario 1.1: &quot;ModuleNotFoundError&quot; only in the deployed job" markdown>
+
+<div class="sc-step" data-label="Problem" markdown>
+
+Your notebook `transform.py` does `from etl_lib.cleaning import normalize_phone`. It works in your Git folder. After `databricks bundle deploy -t prod`, the job fails on its first task with `ModuleNotFoundError: No module named 'etl_lib'`.
+
+</div>
+
+<div class="sc-step" data-label="Data" markdown>
+
+Project layout:
+
+```text
+my_bundle/
+├── databricks.yml
+├── pyproject.toml          # builds the etl_lib wheel
+├── src/etl_lib/cleaning.py
+└── resources/orders_job.yml
+```
+
+In your Git folder, the notebook's working directory is the repo, so Python can import `src/etl_lib` through the path. The job runs on serverless compute in a different place, with nothing installed.
+
+</div>
+
+<div class="sc-step" data-label="Code" markdown>
+
+```yaml
+# resources/orders_job.yml  (before: no library, no environment)
+resources:
+  jobs:
+    orders_job:
+      tasks:
+        - task_key: transform
+          notebook_task:
+            notebook_path: ../src/transform.py
+```
+
+The fix adds an artifact build and an environment for the serverless task:
+
+```yaml
+# databricks.yml
+artifacts:
+  etl_lib:
+    type: whl
+    build: uv build --wheel
+    path: .
+
+# resources/orders_job.yml
+resources:
+  jobs:
+    orders_job:
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - ../dist/*.whl
+      tasks:
+        - task_key: transform
+          environment_key: default
+          notebook_task:
+            notebook_path: ../src/transform.py
+```
+
+</div>
+
+<div class="sc-step" data-label="Run, step by step" markdown>
+
+1. `databricks bundle validate -t prod` resolves variables and checks the YAML.
+2. `databricks bundle deploy -t prod` runs the **artifact build** (`uv build --wheel`), uploads `etl_lib-0.3.0-py3-none-any.whl` to the bundle's workspace files, then creates or updates the job.
+3. When the job starts, serverless compute creates the task's **environment** and installs the wheel.
+4. `from etl_lib.cleaning import normalize_phone` now works, because the package is installed, not found through a path.
+
+</div>
+
+<div class="sc-step" data-label="Result" markdown>
+
+The job runs the same code you tested, packaged as a versioned wheel. For classic job clusters you'd use `libraries: - whl: ../dist/*.whl` on the task instead of an environment. For a quick notebook test, `%pip install` of the wheel also works, but it only lasts for that notebook session.
+
+</div>
+
+<div class="sc-step" data-label="Exam twist" data-kind="twist" markdown>
+
+*"Which option installs a wheel for a serverless notebook task?"* → an **environment** with `dependencies`. Cluster-scoped `libraries` don't apply to serverless. And if you rebuild the wheel without bumping its version, already-running clusters may keep the old copy, so bump the version or restart.
+
+</div>
+
+</div>
 
 ---
 
